@@ -23,6 +23,58 @@ const img = (slug: string, f: string, alt: string): Block => ({ t: "img", src: `
 
 export const posts: Post[] = [
   {
+    slug: "tell-customers-prices-going-up",
+    title: "How to tell customers your prices are going up",
+    description: "Raising your prices? Give customers a date a month ahead, say why and what stays the same, and give them a reason to book now. With wording to copy.",
+    date: "2026-11-30",
+    cover: "/blog/tell-customers-prices-going-up/slide-01-dont-send-this.jpg",
+    coverAlt: "Raising your prices in January? Don't send this: an email to all customers saying prices rise 8% effective immediately, with an apology for the inconvenience.",
+    body: [
+      { t: "p", text: "Sooner or later every business has to put its prices up. Costs go up, and a price you set a couple of years ago may not cover the work any more. The rise itself is rarely what annoys customers. How they hear about it is. A short, honest message sent in good time is easy to accept. A cold notice that lands out of nowhere is what gets people shopping around." },
+      { t: "h2", text: "The message most businesses send" },
+      { t: "p", text: "It usually looks like the one in the picture above: \"Dear valued customer\", \"due to rising costs\", \"effective immediately\", \"we apologise for any inconvenience\". Every line works against you. \"Effective immediately\" gives nobody time to plan. \"Rising costs\" says nothing. And the apology makes a fair business decision sound like something you did wrong." },
+      { t: "p", text: "The fix is the same email, rewritten in three steps." },
+      { t: "h2", text: "1. Give a date, a month ahead" },
+      { t: "p", text: "Pick the day the new prices start and tell customers about a month before. That gives them time to plan, budget or book, and it shows you're not springing it on them. Put the date in the subject line too, so the message is clear before anyone opens it." },
+      img("tell-customers-prices-going-up", "slide-02-give-a-date", "Step 1, give a date a month ahead: the subject reads Our prices from 1 January, and the first line says From 1 January, our prices go up by 8%."),
+      { t: "list", items: [
+        ["Say", "\"From [date], our prices go up by [amount].\""],
+        ["Don't", "write \"effective immediately\", or hide the date at the bottom of the message."],
+      ] },
+      { t: "h2", text: "2. Say why, and what stays the same" },
+      { t: "p", text: "One honest sentence on why is enough: your costs went up. Then say the part customers actually care about, which is what isn't changing. The same people, the same service, the same standard of work. Honest beats sorry. You don't need to apologise for charging what the work costs." },
+      img("tell-customers-prices-going-up", "slide-03-say-why", "Step 2, say why and what stays the same: Our costs went up this year. Your service won't change."),
+      { t: "list", items: [
+        ["Say", "\"Our costs went up this year. Your service won't change.\""],
+        ["Skip", "the long list of everything that got more expensive. One plain reason reads better than five."],
+      ] },
+      { t: "h2", text: "3. Give them a reason to book now" },
+      { t: "p", text: "The month before the new prices start is a chance, not only a warning. Anyone who books or orders before the date keeps this year's price. Customers who were putting something off now have a reason to do it, so the weeks before the change can fill up instead of going quiet." },
+      img("tell-customers-prices-going-up", "slide-04-book-now", "Step 3, give them a reason to book now: Book before 1 January and you keep this year's price. The email is marked Sent."),
+      { t: "list", items: [
+        ["Say", "\"Book before [date] and you keep this year's price.\""],
+        ["Then", "keep your word. If someone books in time, they pay the old price, even if the work happens after the date."],
+      ] },
+      { t: "h2", text: "The whole message" },
+      { t: "p", text: "Put together, it's five short lines. Send it from your own name, and send everyone the same message so nobody hears a different story." },
+      { t: "list", items: [
+        ["Subject:", "Our prices from [date]"],
+        ["Message:", "\"Hi [name], from [date], our prices go up by [amount]. Our costs went up this year. Your service won't change. Book before [date] and you keep this year's price. Thank you for choosing us.\""],
+      ] },
+      { t: "h2", text: "A few things that make it go smoothly" },
+      { t: "list", items: [
+        ["Tell your best customers first", "A quick call before the email goes out, with the same news, shows them they matter."],
+        ["Decide what happens to open quotes", "Will a quote sent last week keep the old price? Decide now, and make sure everyone on the team gives the same answer."],
+        ["Change every price before the date", "Your price list, your quotes, your booking page and your invoices should all say the same thing on day one."],
+      ] },
+      { t: "h2", text: "When one price change means five updates" },
+      { t: "p", text: "For a lot of businesses, the message is the easy part. The hard part is changing the price everywhere it lives: the price list, the quote template, the booking page, the invoice items and the spreadsheet someone keeps on the side. Miss one, and a customer gets quoted last year's price a month after the change." },
+      { t: "p", text: "That's the kind of thing we build at Flowrate: quote, booking and invoicing tools that work from one price list, so a price changed once is changed everywhere. Custom software for any business, built around how you already work." },
+      { t: "see", href: "/sketch", text: "Sketch the app that would keep your prices in one place" },
+      { t: "see", href: "/work", text: "Try working demos of apps we've built" },
+    ],
+  },
+  {
     slug: "three-messages-late-payment",
     title: "A customer hasn't paid. The three messages to send, and when",
     description: "What to send when an invoice goes unpaid: a friendly nudge on day 1, a clear date on day 7, and a firm but kind message on day 14, with wording to copy.",
