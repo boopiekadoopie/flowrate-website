@@ -7,7 +7,7 @@ import { Sketch } from "@/components/Sketch";
 export const metadata: Metadata = {
   title: "Sketch my app | Flowrate",
   description:
-    "Tell us what eats your week in a sentence and see a first sketch of the app that would take it over: what your team fills in, what the office sees, and what your customer gets.",
+    "Tell us what eats your week in a sentence and see a first sketch of the app that would take it over: what your team fills in and what the office sees.",
   alternates: { canonical: "/sketch" },
   openGraph: { title: "Sketch my app | Flowrate", url: "/sketch", images: OG_IMAGES },
 };

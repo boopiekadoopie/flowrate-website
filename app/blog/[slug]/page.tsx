@@ -38,8 +38,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
     description: p.description,
     datePublished: p.date,
     image: `https://flowrate.agency${p.cover}`,
-    author: { "@type": "Person", name: "Andrew Murray" },
-    publisher: { "@type": "Organization", name: "Flowrate", logo: { "@type": "ImageObject", url: "https://flowrate.agency/icon.png" } },
+    author: { "@type": "Person", name: "Andrew Murray", url: "https://flowrate.agency/#about" },
+    publisher: { "@type": "Organization", "@id": "https://flowrate.agency/#org", name: "Flowrate", url: "https://flowrate.agency", logo: { "@type": "ImageObject", url: "https://flowrate.agency/icon.png" } },
     mainEntityOfPage: `https://flowrate.agency/blog/${p.slug}`,
   };
 

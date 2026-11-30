@@ -25,7 +25,7 @@ export const posts: Post[] = [
   {
     slug: "three-messages-late-payment",
     title: "A customer hasn't paid. The three messages to send, and when",
-    description: "What to send when an invoice goes unpaid: a friendly nudge on day 1, a clear date on day 7, and a firm but kind message on day 14. Copy the wording, then stop chasing by hand.",
+    description: "What to send when an invoice goes unpaid: a friendly nudge on day 1, a clear date on day 7, and a firm but kind message on day 14, with wording to copy.",
     date: "2026-11-09",
     cover: "/blog/three-messages-late-payment/slide-01-day-1-7-14.jpg",
     coverAlt: "Day 1. Day 7. Day 14. A tear-off calendar with a friendly payment reminder on the first page.",
@@ -109,7 +109,7 @@ export const posts: Post[] = [
   {
     slug: "wheres-the-job-right-now",
     title: "Where's the job right now? Ask your business and count the answers",
-    description: "Ask the team chat, the whiteboard, the spreadsheet and the paper job sheet where one job is, and you'll often get four different answers. Here's why, and what fixes it.",
+    description: "Ask the team chat, the whiteboard, the spreadsheet and the job sheet where one job is, and you'll often get four answers. Here's why, and what fixes it.",
     date: "2026-10-19",
     cover: "/blog/wheres-the-job-right-now/slide-01-wheres-the-job.jpg",
     coverAlt: "Where's the job right now? A customer's text asking if someone is still coming today.",
@@ -163,7 +163,7 @@ export const posts: Post[] = [
   {
     slug: "tech-words-in-plain-english",
     title: "Tech words, in plain English: 12 terms you'll hear when you get an app built",
-    description: "Offline mode, sync, the cloud, integration, dashboard, user roles, database, automation, notifications, backup, audit trail and export, each explained in one plain sentence.",
+    description: "Offline mode, sync, the cloud, user roles, automation and seven more words you'll hear when you get an app built, each explained in one plain sentence.",
     date: "2026-10-19",
     cover: "/blog/tech-words-in-plain-english/slide-01-tech-words.jpg",
     coverAlt: "Tech words, in plain English.",

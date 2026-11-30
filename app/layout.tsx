@@ -33,7 +33,7 @@ const serif = Instrument_Serif({
 export const metadata: Metadata = {
   title: "Flowrate | Custom apps and business systems, built around how you work",
   description:
-    "Custom apps, business systems, dashboards and websites built around how your business already works, so nobody types the same job in twice.",
+    "Flowrate builds custom apps, business systems, dashboards and websites around how your business already works, so nobody types the same job in twice.",
   metadataBase: new URL("https://flowrate.agency"),
   alternates: { canonical: "/" },
   openGraph: {

@@ -30,6 +30,7 @@ const jsonLd = {
         "https://www.tiktok.com/@flowrate.agency",
         "https://www.linkedin.com/company/flowrate-agency/",
         "https://www.youtube.com/@flowrateagency",
+        "https://www.facebook.com/profile.php?id=61591603561803",
       ],
       description:
         "Custom apps, business systems, dashboards and websites built around how your business already works.",
