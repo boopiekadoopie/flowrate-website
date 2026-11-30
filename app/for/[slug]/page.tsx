@@ -7,6 +7,7 @@ import { LeadCapture } from "@/components/LeadCapture";
 import { IndustryApp } from "@/components/IndustryApp";
 import { Container, H2, Lede, PrimaryButton, DarkButton, Check } from "@/components/ui";
 import { industries, industryBySlug } from "@/lib/industries";
+import { postBySlug, readMinutes } from "@/lib/posts";
 import { OG_IMAGES } from "@/lib/site";
 
 /*
@@ -41,6 +42,7 @@ export default async function IndustryPage({ params }: { params: Promise<{ slug:
   const ind = industryBySlug(slug);
   if (!ind) notFound();
   const others = industries.filter((i) => i.slug !== ind.slug);
+  const guides = ind.guides.map(postBySlug).filter((g) => g !== undefined);
 
   /* Structured data built only from what this page already says. */
   const jsonLd = {
@@ -144,6 +146,26 @@ export default async function IndustryPage({ params }: { params: Promise<{ slug:
                 </span>
               ))}
             </p>
+            {/* guides that fit this kind of business: plain reading before a call, and links search engines can follow */}
+            {guides.length > 0 && (
+              <div className="mt-16 md:mt-20 border-t border-line pt-16 md:pt-20">
+                <H2>Guides worth a read</H2>
+                <ul className="mt-10 grid gap-4 md:grid-cols-3">
+                  {guides.map((g) => (
+                    <li key={g.slug}>
+                      <Link href={`/blog/${g.slug}`} className="group flex h-full flex-col rounded-[20px] border border-line p-6 hover:border-line-strong transition-colors">
+                        <span className="text-[13px] text-muted">{readMinutes(g)} min read</span>
+                        <span className="mt-2 text-[19px] font-bold text-heading leading-snug [text-wrap:balance]">{g.title}</span>
+                        <span className="mt-2 text-[15px] leading-[1.55] text-body [text-wrap:pretty]">{g.description}</span>
+                        <span className="mt-auto pt-4 text-[15px] font-semibold text-heading">
+                          Read the guide <span aria-hidden className="inline-block transition-transform duration-200 group-hover:translate-x-1">→</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </Container>
         </section>
 

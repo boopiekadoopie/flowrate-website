@@ -12,6 +12,7 @@ export type Industry = {
   pains: string[];
   builds: [string, string][];
   prefill: string;
+  guides: string[]; // slugs from lib/posts.ts, shown as "Guides worth a read" (missing slugs are skipped)
 };
 
 export const industries: Industry[] = [
@@ -34,6 +35,7 @@ export const industries: Industry[] = [
       ["One view for the office", "Every job and where it is right now."],
     ],
     prefill: "I run a trade business and want an app for jobs, photos and invoices.",
+    guides: ["paper-job-sheet-to-phone", "three-messages-late-payment", "wheres-the-job-right-now"],
   },
   {
     slug: "transport",
@@ -54,6 +56,7 @@ export const industries: Industry[] = [
       ["Ready to invoice", "The paperwork is already there when the truck is back."],
     ],
     prefill: "I run a transport business and want a driver app and an office board.",
+    guides: ["wheres-the-job-right-now", "five-signs-youve-outgrown-your-spreadsheet", "tech-words-in-plain-english"],
   },
   {
     slug: "farms",
@@ -74,6 +77,7 @@ export const industries: Industry[] = [
       ["A record of the season", "Every task and reading, searchable, in one place."],
     ],
     prefill: "I run a farm and want an app for daily tasks, readings and stock counts.",
+    guides: ["five-signs-youve-outgrown-your-spreadsheet", "should-you-build-an-app", "tech-words-in-plain-english"],
   },
   {
     slug: "salons",
@@ -94,6 +98,7 @@ export const industries: Industry[] = [
       ["The day at a glance", "Every chair, every booking, one screen."],
     ],
     prefill: "I run a salon or studio and want online bookings, client notes and reminders.",
+    guides: ["should-you-build-an-app", "why-off-the-shelf-software-doesnt-fit", "three-messages-late-payment"],
   },
   {
     slug: "manufacturing",
@@ -114,6 +119,7 @@ export const industries: Industry[] = [
       ["Reports in one click", "Ready to send to a customer or an auditor."],
     ],
     prefill: "I run a manufacturing business and want batch and quality records on a tablet.",
+    guides: ["five-signs-youve-outgrown-your-spreadsheet", "why-off-the-shelf-software-doesnt-fit", "tech-words-in-plain-english"],
   },
 ];
 

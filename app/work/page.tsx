@@ -7,7 +7,9 @@ import { DriverPlayground } from "@/components/playground/DriverPlayground";
 import { ChecklistPlayground } from "@/components/playground/ChecklistPlayground";
 import { PoleRegisterPlayground } from "@/components/playground/PoleRegisterPlayground";
 import { WorkSwitcher } from "@/components/playground/WorkSwitcher";
+import Link from "next/link";
 import { PrimaryButton } from "@/components/ui";
+import { industryBySlug } from "@/lib/industries";
 
 /* Our work: working demos of apps we've built, with made-up data. */
 export const metadata: Metadata = {
@@ -93,9 +95,10 @@ function BeforeNow({ story }: { story: Story }) {
   );
 }
 
-const PROJECTS: { id: string; who: string; name: string; line: string; device: "phone" | "desktop"; lede: string; demo: ReactNode; story: Story }[] = [
+const PROJECTS: { id: string; industry: string; who: string; name: string; line: string; device: "phone" | "desktop"; lede: string; demo: ReactNode; story: Story }[] = [
   {
     id: "driver-app",
+    industry: "transport",
     who: "Built for a logistics company",
     name: "The driver app",
     line: "Load documents sent from the road, straight to the office.",
@@ -122,6 +125,7 @@ const PROJECTS: { id: string; who: string; name: string; line: string; device: "
   },
   {
     id: "workshop-checklist",
+    industry: "transport",
     who: "Built for a transport fleet's workshop",
     name: "The pre-start checklist",
     line: "Daily machine checks on the phone or on paper.",
@@ -148,6 +152,7 @@ const PROJECTS: { id: string; who: string; name: string; line: string; device: "
   },
   {
     id: "pole-register",
+    industry: "manufacturing",
     who: "Built for a timber treatment plant",
     name: "The quality register",
     line: "Handwritten sheets turned into a searchable record.",
@@ -208,6 +213,14 @@ export default function WorkPage() {
                   </div>
                   {pr.demo}
                   <BeforeNow story={pr.story} />
+                  {industryBySlug(pr.industry) && (
+                    <p className="mt-3 text-[14px] text-body">
+                      <Link href={`/for/${pr.industry}`} className="fr-ul font-semibold text-heading">
+                        What we&apos;d build for {industryBySlug(pr.industry)!.label.toLowerCase()}
+                      </Link>{" "}
+                      <span aria-hidden>→</span>
+                    </p>
+                  )}
                 </div>
               ),
             }))}
