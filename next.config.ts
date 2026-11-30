@@ -42,10 +42,17 @@ const nextConfig: NextConfig = {
         source: "/safland",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
+      {
+        // the other unlisted client pages carry noindex in the page only; this also covers their pictures and video
+        source: "/:page(kaia|kaia.html|carsen|trophy)",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+      {
+        source: "/:dir(carsen|trophy)/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
     ];
   },
-  // One canonical host: send www to the bare domain so search engines
-  // don't treat the two as duplicate copies of the site.
   // Unlisted client concept pages (noindex in the page itself, not linked from the site)
   async rewrites() {
     return [
@@ -63,6 +70,8 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // One canonical host (below): send www to the bare domain so search engines
+      // don't treat the two as duplicate copies of the site.
       // the spreadsheet tool grew into Sketch my app (a spreadsheet's top row still works there)
       { source: "/spreadsheet", destination: "/sketch", permanent: true },
       {
