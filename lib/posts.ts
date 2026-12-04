@@ -1,12 +1,15 @@
 /*
- * Guides (/blog). Each one grew out of a Flowrate carousel; the slides are reused as the pictures.
+ * Guides (/blog). Each one grew out of a Flowrate carousel. Covers are drawn in the site's own style (public/blog/<slug>/cover.jpg, 1600 x 900);
+ * the carousel slides are reused inside, trimmed of their social footer. Their sizes live in blog-image-sizes.json.
  * Plain words, no invented stats. Names and numbers inside the pictures are made-up examples.
  */
+import sizes from "./blog-image-sizes.json";
+
 export type Block =
   | { t: "p"; text: string }
   | { t: "h2"; text: string }
   | { t: "list"; items: [string, string][] }
-  | { t: "img"; src: string; alt: string }
+  | { t: "img"; src: string; alt: string; w: number; h: number }
   | { t: "see"; href: string; text: string }; // a link to a demo or industry page, on its own line
 
 export type Post = {
@@ -20,7 +23,11 @@ export type Post = {
   body: Block[];
 };
 
-const img = (slug: string, f: string, alt: string): Block => ({ t: "img", src: `/blog/${slug}/${f}.jpg`, alt });
+const img = (slug: string, f: string, alt: string): Block => {
+  const src = `/blog/${slug}/${f}-web.jpg`; // "-web": trimmed of the carousel footer
+  const [w, h] = (sizes as Record<string, number[]>)[src];
+  return { t: "img", src, alt, w, h };
+};
 
 export const posts: Post[] = [
   {
@@ -28,8 +35,8 @@ export const posts: Post[] = [
     title: "Why your quotes go quiet, and four fixes",
     description: "A quiet quote is rarely a no. Four reasons quotes go quiet, and a fix for each: follow up on day 3, send it the same day, make yes easy, add an end date.",
     date: "2026-12-04",
-    cover: "/blog/why-quotes-go-quiet/slide-01-lost-and-found.jpg",
-    coverAlt: "Why your quotes go quiet: a cardboard lost-and-found box holding a phone, an hourglass, a stapled quote and a desk calendar, each with a numbered tag.",
+    cover: "/blog/why-quotes-go-quiet/cover.jpg",
+    coverAlt: "A quote for a fridge repair, total 1,240.00, valid until Friday 18 December, with a green Yes, book it button and a day 3 check-in message beside it.",
     body: [
       { t: "p", text: "You send a quote, and then nothing. No yes, no no. It's easy to read the silence as a no and move on. Usually it's something smaller: the customer got busy, the quote got buried, or saying yes took more effort than they had that day. A quiet quote is often still a job waiting to happen." },
       { t: "p", text: "Here are four common reasons quotes go quiet, and a simple fix for each." },
@@ -82,8 +89,8 @@ export const posts: Post[] = [
     title: "How to tell customers your prices are going up",
     description: "Raising your prices? Give customers a date a month ahead, say why and what stays the same, and give them a reason to book now. With wording to copy.",
     date: "2026-11-30",
-    cover: "/blog/tell-customers-prices-going-up/slide-01-dont-send-this.jpg",
-    coverAlt: "Raising your prices in January? Don't send this: an email to all customers saying prices rise 8% effective immediately, with an apology for the inconvenience.",
+    cover: "/blog/tell-customers-prices-going-up/cover.jpg",
+    coverAlt: "An email to all customers with the subject Our prices from 1 January, ready to schedule, next to a crossed-out first draft that said effective immediately.",
     body: [
       { t: "p", text: "Sooner or later every business has to put its prices up. Costs go up, and a price you set a couple of years ago may not cover the work any more. The rise itself is rarely what annoys customers. How they hear about it is. A short, honest message sent in good time is easy to accept. A cold notice that lands out of nowhere is what gets people shopping around." },
       { t: "h2", text: "The message most businesses send" },
@@ -135,8 +142,8 @@ export const posts: Post[] = [
     seoTitle: "A customer hasn't paid? Three messages to send",
     description: "What to send when an invoice goes unpaid: a friendly nudge on day 1, a clear date on day 7, and a firm but kind message on day 14, with wording to copy.",
     date: "2026-11-09",
-    cover: "/blog/three-messages-late-payment/slide-01-day-1-7-14.jpg",
-    coverAlt: "Day 1. Day 7. Day 14. A tear-off calendar with a friendly payment reminder on the first page.",
+    cover: "/blog/three-messages-late-payment/cover.jpg",
+    coverAlt: "Payment reminders for one invoice: the day 1 and day 7 messages sent, and day 14 not needed because the invoice was paid after the day 7 message.",
     body: [
       { t: "p", text: "An invoice is past its due date and the money hasn't come in. Most owners do one of two things: they say nothing and hope, or they wait until they're annoyed and send something sharp. Neither gets you paid faster. What works better is boring: three short messages, sent on set days, each one a little firmer than the last." },
       { t: "h2", text: "Why a set plan beats chasing when you remember" },
@@ -183,8 +190,8 @@ export const posts: Post[] = [
     seoTitle: "Do you need a custom app for your business?",
     description: "Six plain questions to ask before you pay anyone to build an app for your business, with when it's worth it, when to wait, and how to score yourself.",
     date: "2026-11-02",
-    cover: "/blog/should-you-build-an-app/slide-01-should-you-build-an-app.jpg",
-    coverAlt: "Should you build an app? Six honest questions to ask before you pay anyone, as an empty checklist.",
+    cover: "/blog/should-you-build-an-app/cover.jpg",
+    coverAlt: "A six-question checklist, Should you build an app?, answered yes five times, with a score card that says worth a conversation.",
     body: [
       { t: "p", text: "Custom software isn't the answer for every business. Sometimes a good template, a spreadsheet or an off-the-shelf tool does the job, and paying for more would be a waste. These six questions help you tell the difference before you pay anyone. Including us." },
       { t: "h2", text: "1. Do you do the same task most days?" },
@@ -221,8 +228,8 @@ export const posts: Post[] = [
     seoTitle: "Where's the job right now? Count the answers",
     description: "Ask the team chat, the whiteboard, the spreadsheet and the job sheet where one job is, and you'll often get four answers. Here's why, and what fixes it.",
     date: "2026-10-19",
-    cover: "/blog/wheres-the-job-right-now/slide-01-wheres-the-job.jpg",
-    coverAlt: "Where's the job right now? A customer's text asking if someone is still coming today.",
+    cover: "/blog/wheres-the-job-right-now/cover.jpg",
+    coverAlt: "Job 0418 showing On site since 10:42, and a customer's text, Is someone still coming today?, answered straight away.",
     body: [
       { t: "p", text: "A customer sends a simple text: is someone still coming today? It should take ten seconds to answer. In a lot of businesses it takes ten minutes, because the answer lives in five places at once." },
       { t: "h2", text: "Five places, five answers" },
@@ -250,8 +257,8 @@ export const posts: Post[] = [
     title: "5 signs you've outgrown your spreadsheet",
     description: "A quick self-check for business owners: five signs a spreadsheet has stopped helping and started running you, and what to do about it.",
     date: "2026-10-19",
-    cover: "/blog/five-signs-youve-outgrown-your-spreadsheet/slide-01-five-signs.jpg",
-    coverAlt: "5 signs you've outgrown your spreadsheet.",
+    cover: "/blog/five-signs-youve-outgrown-your-spreadsheet/cover.jpg",
+    coverAlt: "A spreadsheet called Jobs_FINAL_v3 (2) with tabs Jobs, Jobs (2), Jobs OLD and DON'T USE, a total that should be 6,490.00 but says 1,200.00, and a note asking which tab is the real one.",
     body: [
       { t: "p", text: "Spreadsheets are brilliant for getting started. At some point, though, a lot of businesses notice the spreadsheet is running them, not the other way round. Count how many of these you nod at." },
       { t: "list", items: [
@@ -276,8 +283,8 @@ export const posts: Post[] = [
     seoTitle: "12 app-building terms in plain English",
     description: "Offline mode, sync, the cloud, user roles, automation and seven more words you'll hear when you get an app built, each explained in one plain sentence.",
     date: "2026-10-19",
-    cover: "/blog/tech-words-in-plain-english/slide-01-tech-words.jpg",
-    coverAlt: "Tech words, in plain English.",
+    cover: "/blog/tech-words-in-plain-english/cover.jpg",
+    coverAlt: "A plain-English word list: offline mode, sync, dashboard, audit trail and backup, each explained in one sentence.",
     body: [
       { t: "p", text: "When someone builds software for your business, the conversation fills up with words that sound more complicated than they are. Here are twelve of the most common, each in one plain sentence. Save it for the next time someone says \"sync\" at you." },
       img("tech-words-in-plain-english", "slide-02-offline-mode", "Offline mode, explained."),
@@ -312,8 +319,8 @@ export const posts: Post[] = [
     seoTitle: "Paper job sheet to phone: where each box ends up",
     description: "Follow a paper job sheet onto a phone, box by box: customer, work done, hours, parts, photos and signature, and why nothing needs retyping afterwards.",
     date: "2026-10-19",
-    cover: "/blog/paper-job-sheet-to-phone/slide-01-paper-trail.jpg",
-    coverAlt: "Paper Trail: a paper job sheet followed onto a phone.",
+    cover: "/blog/paper-job-sheet-to-phone/cover.jpg",
+    coverAlt: "A handwritten paper job sheet beside the same job on a phone, with every box filled in and ticked.",
     body: [
       { t: "p", text: "Paper job sheets work, until someone has to read the handwriting, chase the missing photos and type it all into the invoice. Here's what happens to each box when the same sheet becomes an app." },
       img("paper-job-sheet-to-phone", "slide-02-customer", "The customer box, on paper and on the phone."),
@@ -338,8 +345,8 @@ export const posts: Post[] = [
     seoTitle: "Why off-the-shelf software doesn't fit",
     description: "Most software makes every business work the same way. Here's why that rarely fits, and how an app built around your business is different.",
     date: "2026-10-19",
-    cover: "/blog/why-off-the-shelf-software-doesnt-fit/slide-01-doesnt-fit.jpg",
-    coverAlt: "Most software doesn't fit: generic app screens spilling out of a box labelled Your business.",
+    cover: "/blog/why-off-the-shelf-software-doesnt-fit/cover.jpg",
+    coverAlt: "A generic New record form asking for a patient ID, ticket priority, SKU and department, with a sticky note: We fix fridges. Which box is the job?",
     body: [
       { t: "p", text: "Off-the-shelf software is built for the average business. Yours isn't average. So you end up bending your work around the software: extra steps, workarounds, a second app for the bit the first one can't do, and a monthly bill that grows every time you need one more feature." },
       { t: "h2", text: "Do it the other way round" },

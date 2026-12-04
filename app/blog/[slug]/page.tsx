@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: `${p.seoTitle ?? p.title} | Flowrate`,
     description: p.description,
     alternates: { canonical: `/blog/${p.slug}` },
-    openGraph: { title: p.title, description: p.description, url: `/blog/${p.slug}`, type: "article", images: [{ url: p.cover, width: 1080, height: 1350, alt: p.coverAlt }] },
+    openGraph: { title: p.title, description: p.description, url: `/blog/${p.slug}`, type: "article", images: [{ url: p.cover, width: 1600, height: 900, alt: p.coverAlt }] },
   };
 }
 
@@ -53,8 +53,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
           <Link href="/blog" className="fr-ul text-[14px] font-semibold text-body hover:text-heading">← All guides</Link>
           <h1 className="mt-6 font-display uppercase text-heading text-[34px] sm:text-[46px] leading-[1.0] tracking-[-0.025em] [text-wrap:balance]">{p.title}</h1>
           <p className="mt-4 text-[14px] text-muted">{fmtDate(p.date)} · {readMinutes(p)} min read · Andrew Murray, Flowrate</p>
-          <div className="mt-8 relative aspect-[4/5] max-w-[520px] rounded-[22px] overflow-hidden border border-line">
-            <Image src={p.cover} alt={p.coverAlt} fill priority sizes="(min-width: 640px) 520px, 100vw" className="object-cover" />
+          <div className="mt-8 relative aspect-[16/9] rounded-[22px] overflow-hidden border border-line bg-canvas">
+            <Image src={p.cover} alt={p.coverAlt} fill priority sizes="(min-width: 768px) 656px, 100vw" className="object-cover" />
           </div>
           <div className="mt-10 space-y-6">
             {p.body.map((b, i) => {
@@ -83,15 +83,15 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
                   </p>
                 );
               return (
-                <figure key={i} className="relative aspect-[4/5] max-w-[440px] rounded-[18px] overflow-hidden border border-line">
-                  <Image src={b.src} alt={b.alt} fill sizes="(min-width: 640px) 440px, 100vw" className="object-cover" />
+                <figure key={i} className="max-w-[440px] rounded-[18px] overflow-hidden border border-line">
+                  <Image src={b.src} alt={b.alt} width={b.w} height={b.h} sizes="(min-width: 640px) 440px, 100vw" className="block w-full h-auto" />
                 </figure>
               );
             })}
           </div>
           <Link href={`/blog/${next.slug}`} className="group mt-14 flex items-center gap-4 sm:gap-5 rounded-[22px] border border-line p-3 pr-5 sm:pr-6 hover:border-line-strong transition-colors">
-            <span className="relative shrink-0 w-[72px] sm:w-[88px] aspect-[4/5] rounded-[14px] overflow-hidden border border-line">
-              <Image src={next.cover} alt="" fill sizes="88px" className="object-cover" />
+            <span className="relative shrink-0 w-[104px] sm:w-[128px] aspect-[16/9] rounded-[12px] overflow-hidden border border-line bg-canvas">
+              <Image src={next.cover} alt="" fill sizes="128px" className="object-cover" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] text-muted">Read next · {readMinutes(next)} min</span>
