@@ -130,7 +130,7 @@ export function Sketch() {
               </div>
             </div>
             <p className="text-body text-[17px] md:text-[18px] leading-[1.6] mb-8 max-w-[640px] [text-wrap:pretty]">
-              A sentence or two is enough. In a few seconds you&apos;ll see a first <span className="kw">sketch</span> of the app
+              A sentence or two is enough. In a few seconds you&apos;ll see a first sketch of the app
               that would take it over: what your team fills in, what the office sees, and what your customer gets.
             </p>
 

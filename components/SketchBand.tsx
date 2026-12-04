@@ -34,7 +34,7 @@ export function SketchBand() {
           <div>
             <H2 className="mb-4">Got a job that eats your week?</H2>
             <Lede className="max-w-[520px]">
-              Tell us in a sentence. You&apos;ll see a first <span className="kw">sketch</span> of the app that would take it
+              Tell us in a sentence. You&apos;ll see a first sketch of the app that would take it
               over: what your team fills in, what the office sees, and what your customer gets.
             </Lede>
           </div>

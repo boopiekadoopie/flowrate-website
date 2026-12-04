@@ -167,9 +167,3 @@ html[data-menu="open"] .fr-chat { display: none; }
 [data-theme="dark"] .fr-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.22); }
 html[data-menu="open"] .fr-progress { display: none; }
 
-/* Key word: the reels' green italic serif, one per lead line at most. Darker green on light so CTAs still lead (#267C35: 4.8:1 on the canvas, AA for body text).
-   In the components layer, so a dark panel's lead can switch it to the bright green with a utility. */
-@layer components {
-  .kw { font-family: var(--font-serif), Georgia, serif; font-style: italic; font-weight: 400; font-size: 1.16em; line-height: 1; letter-spacing: -0.005em; color: #267C35; }
-  [data-theme="dark"] .kw { color: #99E58C; }
-}
