@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const p = postBySlug(slug);
   if (!p) return { robots: { index: false, follow: false } };
   return {
-    title: `${p.title} | Flowrate`,
+    title: `${p.seoTitle ?? p.title} | Flowrate`,
     description: p.description,
     alternates: { canonical: `/blog/${p.slug}` },
     openGraph: { title: p.title, description: p.description, url: `/blog/${p.slug}`, type: "article", images: [{ url: p.cover, width: 1080, height: 1350, alt: p.coverAlt }] },

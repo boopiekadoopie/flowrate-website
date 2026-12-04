@@ -12,6 +12,7 @@ export type Block =
 export type Post = {
   slug: string;
   title: string;
+  seoTitle?: string; // shorter title for search results when the full one runs past about 50 characters
   description: string;
   date: string; // ISO
   cover: string;
@@ -77,6 +78,7 @@ export const posts: Post[] = [
   {
     slug: "three-messages-late-payment",
     title: "A customer hasn't paid. The three messages to send, and when",
+    seoTitle: "A customer hasn't paid? Three messages to send",
     description: "What to send when an invoice goes unpaid: a friendly nudge on day 1, a clear date on day 7, and a firm but kind message on day 14, with wording to copy.",
     date: "2026-11-09",
     cover: "/blog/three-messages-late-payment/slide-01-day-1-7-14.jpg",
@@ -124,6 +126,7 @@ export const posts: Post[] = [
   {
     slug: "should-you-build-an-app",
     title: "Do you need a custom app for your business? Six honest questions",
+    seoTitle: "Do you need a custom app for your business?",
     description: "Six plain questions to ask before you pay anyone to build an app for your business, with when it's worth it, when to wait, and how to score yourself.",
     date: "2026-11-02",
     cover: "/blog/should-you-build-an-app/slide-01-should-you-build-an-app.jpg",
@@ -161,6 +164,7 @@ export const posts: Post[] = [
   {
     slug: "wheres-the-job-right-now",
     title: "Where's the job right now? Ask your business and count the answers",
+    seoTitle: "Where's the job right now? Count the answers",
     description: "Ask the team chat, the whiteboard, the spreadsheet and the job sheet where one job is, and you'll often get four answers. Here's why, and what fixes it.",
     date: "2026-10-19",
     cover: "/blog/wheres-the-job-right-now/slide-01-wheres-the-job.jpg",
@@ -215,6 +219,7 @@ export const posts: Post[] = [
   {
     slug: "tech-words-in-plain-english",
     title: "Tech words, in plain English: 12 terms you'll hear when you get an app built",
+    seoTitle: "12 app-building terms in plain English",
     description: "Offline mode, sync, the cloud, user roles, automation and seven more words you'll hear when you get an app built, each explained in one plain sentence.",
     date: "2026-10-19",
     cover: "/blog/tech-words-in-plain-english/slide-01-tech-words.jpg",
@@ -250,6 +255,7 @@ export const posts: Post[] = [
   {
     slug: "paper-job-sheet-to-phone",
     title: "From paper job sheet to phone: where each box ends up",
+    seoTitle: "Paper job sheet to phone: where each box ends up",
     description: "Follow a paper job sheet onto a phone, box by box: customer, work done, hours, parts, photos and signature, and why nothing needs retyping afterwards.",
     date: "2026-10-19",
     cover: "/blog/paper-job-sheet-to-phone/slide-01-paper-trail.jpg",
@@ -275,6 +281,7 @@ export const posts: Post[] = [
   {
     slug: "why-off-the-shelf-software-doesnt-fit",
     title: "Why off-the-shelf software doesn't fit (and what to do instead)",
+    seoTitle: "Why off-the-shelf software doesn't fit",
     description: "Most software makes every business work the same way. Here's why that rarely fits, and how an app built around your business is different.",
     date: "2026-10-19",
     cover: "/blog/why-off-the-shelf-software-doesnt-fit/slide-01-doesnt-fit.jpg",
