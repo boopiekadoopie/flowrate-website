@@ -12,13 +12,16 @@ const FIGURES = { query: Query, format: Format };
 export function LineArt({ figure, surface, label, className = "" }: { figure: keyof typeof FIGURES; surface: "paper" | "canvas"; label: string; className?: string }) {
   const reduce = useReduceAfterMount();
   const F = FIGURES[figure];
+  // The library injects an unlayered `[data-hairline]{display:block}`, which beats Tailwind's layered utilities,
+  // so `hidden lg:block` on the figure itself never hid it on phones. Layout classes go on this wrapper instead.
   return (
-    <F
-      label={label}
-      intensity={0.6}
-      play={!reduce}
-      className={className}
-      style={{ ["--hairline-plate" as string]: `var(--color-${surface})`, ["--hairline-hi" as string]: "var(--color-heading)" }}
-    />
+    <div className={className}>
+      <F
+        label={label}
+        intensity={0.6}
+        play={!reduce}
+        style={{ ["--hairline-plate" as string]: `var(--color-${surface})`, ["--hairline-hi" as string]: "var(--color-heading)" }}
+      />
+    </div>
   );
 }
