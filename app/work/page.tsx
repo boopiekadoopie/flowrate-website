@@ -41,7 +41,7 @@ function BeforeNow({ story }: { story: Story }) {
         <div className="rounded-2xl border-2 border-dashed border-line-strong bg-soft p-6">
           <span className="inline-flex items-center h-7 px-3 rounded-full bg-line text-muted text-[13px] font-bold">Before</span>
           <p className="mt-3 text-[20px] font-bold text-muted leading-snug">{story.before.title}</p>
-          <div className="mt-4 space-y-2 opacity-80">
+          <div className="mt-4 space-y-2 opacity-90">
             {story.before.msgs.map((m, i) => (
               <div key={m.text} className="w-fit max-w-[85%] rounded-[14px] rounded-tl-[4px] bg-paper border border-line px-3.5 py-2" style={{ transform: `rotate(${tilt[i % 3]}deg)` }}>
                 <p className="text-[11px] font-semibold text-muted">{m.who}</p>

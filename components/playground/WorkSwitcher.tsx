@@ -56,7 +56,7 @@ export function WorkSwitcher({ items }: { items: WorkItem[] }) {
               className={`group relative text-left rounded-2xl p-5 transition-all duration-300 cursor-pointer ${
                 on
                   ? "bg-[#101828] text-white dark:bg-white dark:text-[#101828] shadow-[0_20px_40px_rgba(16,24,40,0.18)]"
-                  : "bg-paper border border-line text-heading opacity-70 hover:opacity-100 hover:border-line-strong"
+                  : "bg-paper border border-line text-heading hover:border-line-strong"
               }`}
             >
               <div className="flex items-center justify-between">

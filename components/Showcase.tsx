@@ -740,12 +740,11 @@ function CafeSite({ typed, sent }: { typed: number; sent: boolean }) {
   return (
     <div className="h-full flex flex-col bg-paper text-[11px] text-heading">
       <div className="h-[34px] shrink-0 flex items-center gap-3 px-3 border-b border-line bg-[#F3F3F4]">
-        <span className="flex gap-[6px]">{["#FF5F57", "#FEBC2E", "#28C840"].map((c) => <span key={c} className="w-[11px] h-[11px] rounded-full" style={{ background: c, boxShadow: "inset 0 0 0 0.5px rgba(0,0,0,0.12)" }} />)}</span>
         <span className="flex gap-2 text-faint"><I d={glyph.back} className="w-3.5 h-3.5" /><I d={glyph.chevron} className="w-3.5 h-3.5" /></span>
         <span className="mx-auto w-[46%] h-[22px] rounded-[7px] bg-paper border border-line text-[10.5px] text-body flex items-center justify-center gap-1.5">
           <I d={glyph.lock} className="w-3 h-3 text-muted" />greenwaycafe.com
         </span>
-        <span className="w-[58px]" />
+        <span className="w-[36px]" />
       </div>
       <div className="flex items-center justify-between px-6 h-11 border-b border-line shrink-0">
         <span className="font-display uppercase text-[13px] tracking-[-0.01em]">Greenway Café</span>

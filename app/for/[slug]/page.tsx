@@ -131,7 +131,7 @@ export default async function IndustryPage({ params }: { params: Promise<{ slug:
             <ol className="mt-10 grid gap-4 md:grid-cols-3">
               {STEPS.map(([t, d], i) => (
                 <li key={t} className="rounded-[20px] border border-line p-6">
-                  <span className="w-9 h-9 rounded-full bg-heading text-paper flex items-center justify-center font-bold text-[15px]">{i + 1}</span>
+                  <span className="w-9 h-9 rounded-[8px] bg-heading text-paper flex items-center justify-center font-bold text-[15px]">{i + 1}</span>
                   <p className="mt-4 text-[19px] font-bold text-heading">{t}</p>
                   <p className="mt-1.5 text-[16px] leading-[1.5] text-body">{d}</p>
                 </li>
