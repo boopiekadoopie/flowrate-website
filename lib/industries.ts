@@ -35,7 +35,7 @@ export const industries: Industry[] = [
       ["One view for the office", "Every job and where it is right now."],
     ],
     prefill: "I run a trade business and want an app for jobs, photos and invoices.",
-    guides: ["paper-job-sheet-to-phone", "three-messages-late-payment", "tell-customers-prices-going-up"],
+    guides: ["paper-job-sheet-to-phone", "why-quotes-go-quiet", "three-messages-late-payment"],
   },
   {
     slug: "transport",
@@ -119,7 +119,7 @@ export const industries: Industry[] = [
       ["Reports in one click", "Ready to send to a customer or an auditor."],
     ],
     prefill: "I run a manufacturing business and want batch and quality records on a tablet.",
-    guides: ["five-signs-youve-outgrown-your-spreadsheet", "why-off-the-shelf-software-doesnt-fit", "tech-words-in-plain-english"],
+    guides: ["why-quotes-go-quiet", "five-signs-youve-outgrown-your-spreadsheet", "why-off-the-shelf-software-doesnt-fit"],
   },
 ];
 
