@@ -6,6 +6,29 @@ export type ChangeDay = { date: string; items: string[] };
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: "2026-12-04",
+    items: [
+      "New guide: Why your quotes go quiet, and four fixes.",
+      "Every guide has a new cover that shows the moment it's about, drawn like the screens on the homepage.",
+      "Cleaner on phones: the line drawings beside the questions and the guides list no longer take up the screen.",
+    ],
+  },
+  {
+    date: "2026-11-30",
+    items: [
+      "New guide: How to tell customers your prices are going up.",
+      "Each industry page now lists the guides written for that kind of business, and each demo on Our work links to its industry page.",
+    ],
+  },
+  {
+    date: "2026-11-09",
+    items: [
+      "New guide: A customer hasn't paid. The three messages to send, and when.",
+      "On the driver app demo, a load saved with no signal now shows Load submitted once it reaches the office.",
+    ],
+  },
+  { date: "2026-11-06", items: ["You can now message Andrew on WhatsApp from the contact section, the chat and the footer."] },
+  {
     date: "2026-11-05",
     items: [
       "New: Sketch my app. Say what eats your week in a sentence and see a first sketch of the app that would take it over. Pasting a spreadsheet's top row still works there.",
@@ -14,6 +37,14 @@ export const CHANGELOG: ChangeDay[] = [
       "Reporting is now the Monday numbers screen: five numbers on one page, and work that was never invoiced drafted in one click. Press Invoice 4 to try it.",
       "New: short films. Our newest videos, playing on a phone below About.",
       "Every phone on the site is now the same realistic device.",
+    ],
+  },
+  {
+    date: "2026-11-02",
+    items: [
+      "New guide: Do you need a custom app for your business? Six honest questions.",
+      "Guides now link to the demos and industry pages they mention.",
+      "New question in the FAQ: Do you build websites too?",
     ],
   },
   {
