@@ -188,6 +188,14 @@ export function Navbar() {
               {l.label}
             </a>
           ))}
+          {/* Phone menu only: the desktop bar has no room, and there the guides sit in the footer */}
+          <Link
+            href="/blog"
+            onClick={() => setMenuOpen(false)}
+            className="text-body text-base font-medium hover:text-heading transition-colors py-1"
+          >
+            Guides
+          </Link>
           <Link
             href="/#contact"
             onClick={() => setMenuOpen(false)}
