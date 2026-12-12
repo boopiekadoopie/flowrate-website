@@ -119,7 +119,7 @@ export const industries: Industry[] = [
       ["Reports in one click", "Ready to send to a customer or an auditor."],
     ],
     prefill: "I run a manufacturing business and want batch and quality records on a tablet.",
-    guides: ["why-quotes-go-quiet", "five-signs-youve-outgrown-your-spreadsheet", "why-off-the-shelf-software-doesnt-fit"],
+    guides: ["customer-changed-the-order", "why-quotes-go-quiet", "five-signs-youve-outgrown-your-spreadsheet"],
   },
 ];
 
