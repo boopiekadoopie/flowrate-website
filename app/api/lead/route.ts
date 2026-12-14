@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
-import { clientIp, isAllowedOrigin, isRateLimited } from "@/lib/requestGuard";
+import { clientIp, fillTimeMs, isAllowedOrigin, isRateLimited } from "@/lib/requestGuard";
 
 export const runtime = "nodejs";
 
@@ -18,7 +18,8 @@ type LeadBody = {
   company?: string;
   message?: string;
   website?: string; // honeypot: hidden from people, bots fill it
-  startedAt?: number; // when the visitor started typing
+  fillMs?: number; // how long they took, measured by the browser's own clock
+  startedAt?: number; // when they started typing (older pages only send this; compared with the server clock)
 };
 
 function clean(value: unknown, max = MAX_FIELD): string {
@@ -56,11 +57,14 @@ export async function POST(req: Request) {
     message: clean(body.message, MAX_MESSAGE),
   };
 
-  // Bots: pretend it worked so they don't adapt, but send nothing.
-  const elapsed = typeof body.startedAt === "number" ? Date.now() - body.startedAt : 0;
-  if (clean(body.website) || elapsed < MIN_FILL_MS) {
+  // Bots fill the hidden field: pretend it worked so they don't adapt, but send nothing.
+  if (clean(body.website)) {
     return NextResponse.json({ ok: true });
   }
+  // Very fast is suspicious, but autofill (or a phone whose clock is off, on older pages) can do it too, so it is
+  // sent and flagged rather than dropped: a real enquiry is worth more than a little spam.
+  const fillMs = fillTimeMs(body);
+  const quick = fillMs < MIN_FILL_MS;
 
   if (!lead.name || !EMAIL_RE.test(lead.email)) {
     return NextResponse.json({ error: "Name and a valid email are required" }, { status: 400 });
@@ -83,6 +87,9 @@ export async function POST(req: Request) {
     "",
     "The job they want to stop doing by hand:",
     lead.message || "(not given)",
+    ...(quick
+      ? ["", `Time to fill in: ${(fillMs / 1000).toFixed(1)} seconds. That's faster than people usually type, so check it's real before you reply.`]
+      : []),
   ].join("\n");
 
   const resend = new Resend(apiKey);
@@ -91,7 +98,7 @@ export async function POST(req: Request) {
     from: process.env.LEAD_FROM || "Flowrate Website <onboarding@resend.dev>",
     to: [LEAD_TO],
     replyTo: lead.email,
-    subject: `New enquiry: ${oneLine(lead.name)}${lead.company ? ` (${oneLine(lead.company)})` : ""}`,
+    subject: `${quick ? "[check] " : ""}New enquiry: ${oneLine(lead.name)}${lead.company ? ` (${oneLine(lead.company)})` : ""}`,
     text,
   });
 

@@ -10,6 +10,11 @@ import { Arrow, CALENDLY_URL, Check, Container, EMAIL, H2, Lede, Reveal, WHATSAP
 const foldOut: Variants = { exit: { opacity: 0, y: -18, transition: { duration: 0.16, ease: [0.4, 0, 0.2, 1] } } };
 const FLOW = [0.22, 1, 0.36, 1] as const;
 
+/* ms since `t` on this device's clock, or null if they never started typing (outside render, for the purity rule) */
+function msSince(t: number | null): number | null {
+  return t === null ? null : Math.max(0, Date.now() - t);
+}
+
 const inputs = [
   { name: "name", label: "Your name", type: "text", required: true, autoComplete: "name" },
   { name: "email", label: "Email", type: "email", required: true, autoComplete: "email" },
@@ -53,7 +58,7 @@ export function LeadCapture({ prefill }: { prefill?: string } = {}) {
       }
     },
   };
-  // Spam checks: when the visitor started typing, and a hidden field only bots fill in.
+  // Spam checks: how long the visitor took (start and end both on this device's clock), and a hidden field only bots fill in.
   const startedAt = useRef<number | null>(null);
   const [trap, setTrap] = useState("");
 
@@ -77,7 +82,7 @@ export function LeadCapture({ prefill }: { prefill?: string } = {}) {
       const res = await fetch("/api/lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, website: trap, startedAt: startedAt.current }),
+        body: JSON.stringify({ ...values, website: trap, fillMs: msSince(startedAt.current), startedAt: startedAt.current }),
       });
       if (res.ok) {
         setStatus("sent");

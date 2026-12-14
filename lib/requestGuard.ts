@@ -39,3 +39,14 @@ export function isRateLimited(key: string, limit: number, windowMs: number): boo
   }
   return limited;
 }
+
+/*
+ * How long the visitor took to fill the form in, in ms. Prefers `fillMs`, which the browser measures with its own
+ * clock (start and end on the same clock, so a phone whose clock is a few seconds off still counts correctly);
+ * falls back to `startedAt` against the server clock. 0 when neither was sent.
+ */
+export function fillTimeMs(body: { fillMs?: unknown; startedAt?: unknown }): number {
+  if (typeof body.fillMs === "number" && Number.isFinite(body.fillMs) && body.fillMs >= 0) return body.fillMs;
+  if (typeof body.startedAt === "number" && Number.isFinite(body.startedAt)) return Math.max(0, Date.now() - body.startedAt);
+  return 0;
+}
