@@ -5,7 +5,7 @@ import { OG_IMAGES } from "@/lib/site";
 
 /*
  * A payment reminder, tapped through as the prospect's own customer. Unlisted: sent as a link
- * (/try/reminders?b=<their business>&n=<a customer's first name>), noindex, not in the sitemap or the nav.
+ * (/try/reminders?b=<their business>&n=<a customer's first name>&j=<the job on the invoice>), noindex, not in the sitemap or the nav.
  * ?play=1 plays the whole flow on its own as a loop, for recording a video of it.
  */
 
@@ -36,11 +36,12 @@ export default async function TryRemindersPage({ searchParams }: { searchParams:
   const named = clean(sp.b, "") !== "";
   const b = clean(sp.b, "Your Business");
   const n = clean(sp.n, "Pieter");
+  const j = clean(sp.j, "Borehole pump repair");
   const play = sp.play === "1";
   return (
     <>
       {!play && <Navbar />}
-      <RemindersDemo b={b} n={n} play={play} named={named} />
+      <RemindersDemo b={b} n={n} j={j} play={play} named={named} />
     </>
   );
 }

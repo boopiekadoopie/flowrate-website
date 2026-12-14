@@ -1,11 +1,14 @@
 "use client";
 import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useTransform } from "framer-motion";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Fingertip, HdPhone, HomeBar, StatusBar, SYS } from "@/components/kit/Device";
 import { useTimers } from "@/components/playground/kit";
 import { Check, PrimaryButton } from "@/components/ui";
 import { WHATSAPP_NUMBER } from "@/lib/site";
 import { useReduceAfterMount } from "@/lib/useReduceAfterMount";
+
+/* the job on the invoice (?j=), so each link fits the prospect's trade */
+const JobCtx = createContext("Borehole pump repair");
 
 /*
  * /try/reminders: a payment reminder, tapped through as the prospect's own customer.
@@ -203,6 +206,7 @@ function ChatScreen({ b, n, s, hl, tap, reduce, onPayInvoice }: { b: string; n: 
 
 /* ------------------------------------------------------------------ the pay page (opens over the chat) */
 function PaySheet({ b, n, s, hl, tap, reduce, onPay, onDone }: { b: string; n: string; s: S; hl: Target | null; tap: { k: Target; down: boolean } | null; reduce: boolean; onPay: () => void; onDone: () => void }) {
+  const job = useContext(JobCtx);
   return (
     <motion.div
       key="sheet"
@@ -234,7 +238,7 @@ function PaySheet({ b, n, s, hl, tap, reduce, onPay, onDone }: { b: string; n: s
           <p className="mt-1.5 text-[13px] text-[#667085]">{s.paid ? "Paid in full" : "Amount due"}</p>
           <div className="mt-3.5 text-[13.5px]">
             <div className="flex justify-between gap-3 py-2.5 border-t border-[#E4E7EC]"><span className="text-[#667085]">Invoice</span><span className="text-[#101828] font-medium tabular-nums">0527</span></div>
-            <div className="flex justify-between gap-3 py-2.5 border-t border-[#E4E7EC]"><span className="text-[#667085]">For</span><span className="text-[#101828] font-medium text-right">Borehole pump repair</span></div>
+            <div className="flex justify-between gap-3 py-2.5 border-t border-[#E4E7EC]"><span className="text-[#667085]">For</span><span className="text-[#101828] font-medium text-right [overflow-wrap:anywhere]">{job}</span></div>
           </div>
           <Tap id="pay" hl={hl} tap={tap} className="mt-3">
             <button
@@ -304,6 +308,7 @@ function RowCard({ row, paid, reduce, chip, fresh = false }: { row: Row; paid: b
 }
 
 function OwnerScreen({ b, n, s, hl, tap, reduce, onRow }: { b: string; n: string; s: S; hl: Target | null; tap: { k: Target; down: boolean } | null; reduce: boolean; onRow: () => void }) {
+  const job = useContext(JobCtx);
   const mine: Row = { id: "0527", who: n, inv: "0527", amount: AMOUNT, line: "Next reminder Monday" };
   const waiting: Row[] = [
     { id: "0531", who: "Thandi M.", inv: "0531", amount: 1850, line: "Next reminder Thursday" },
@@ -353,7 +358,7 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, onRow }: { b: string; n: string
             <div className="flex items-start justify-between gap-3">
               <span className="min-w-0">
                 <span className="block text-[15px] font-bold truncate">{n}</span>
-                <span className="block text-[12px] text-[#667085] mt-0.5">Invoice 0527 · Borehole pump repair</span>
+                <span className="block text-[12px] text-[#667085] mt-0.5">Invoice 0527 · {job}</span>
               </span>
               <span className="shrink-0 text-[17px] font-extrabold tabular-nums">R6,200</span>
             </div>
@@ -484,7 +489,7 @@ function WhoseLabel({ owner }: { owner: boolean }) {
 }
 
 /* ------------------------------------------------------------------ the page */
-export function RemindersDemo({ b, n, play, named }: { b: string; n: string; play: boolean; named: boolean }) {
+export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; j: string; play: boolean; named: boolean }) {
   const reduce = useReduceAfterMount();
   const [s, setS] = useState<S>(START);
   const [tap, setTap] = useState<{ k: Target; down: boolean } | null>(null);
@@ -684,6 +689,7 @@ export function RemindersDemo({ b, n, play, named }: { b: string; n: string; pla
   };
 
   return (
+    <JobCtx.Provider value={j}>
     <main className="bg-canvas min-h-svh">
       <div className="max-w-[1240px] mx-auto px-4 sm:px-8 pt-[88px] sm:pt-28 lg:pt-24 pb-10 lg:grid lg:grid-cols-[minmax(0,560px)_auto] lg:justify-center lg:gap-x-20 xl:gap-x-28 lg:items-start">
         {/* left: what's happening, and what to tap */}
@@ -814,5 +820,6 @@ export function RemindersDemo({ b, n, play, named }: { b: string; n: string; pla
         {named ? `A made-up example for ${b}.` : "A made-up example."} Nothing you tap is sent or saved.
       </p>
     </main>
+    </JobCtx.Provider>
   );
 }
