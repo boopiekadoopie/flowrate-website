@@ -25,15 +25,6 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // unlisted client preview: keep it out of search results
-        source: "/dr-wucher/:path*",
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      },
-      {
-        source: "/dr-wucher",
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      },
-      {
         // unlisted proposal for Safland: keep it out of search results
         source: "/safland/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
@@ -59,12 +50,6 @@ const nextConfig: NextConfig = {
       { source: "/kaia", destination: "/kaia.html" },
       { source: "/carsen", destination: "/carsen/index.html" },
       { source: "/trophy", destination: "/trophy/index.html" },
-      { source: "/dr-wucher", destination: "/dr-wucher/index.html" },
-      { source: "/dr-wucher/treatments", destination: "/dr-wucher/treatments.html" },
-      { source: "/dr-wucher/dentists", destination: "/dr-wucher/dentists.html" },
-      { source: "/dr-wucher/book", destination: "/dr-wucher/book.html" },
-      { source: "/dr-wucher/puzzle-of-health", destination: "/dr-wucher/puzzle-of-health.html" },
-      { source: "/dr-wucher/plan", destination: "/dr-wucher/plan.html" },
       { source: "/safland", destination: "/safland/index.html" },
     ];
   },
