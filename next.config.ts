@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // try-it demos for prospects (/try/reminders?b=...): personalised by link, keep them out of search results
+        source: "/try/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+      {
         // unlisted proposal for Safland: keep it out of search results
         source: "/safland/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
