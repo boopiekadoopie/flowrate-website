@@ -1,5 +1,6 @@
 "use client";
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { useReduceAfterMount } from "@/lib/useReduceAfterMount";
 import { mascot } from "@/lib/mascot";
 import { play } from "@/lib/sound";
@@ -49,6 +50,8 @@ function drawIcon(img: HTMLImageElement, closed: boolean) {
 
 export function MascotExtras() {
   const reduce = useReduceAfterMount();
+  /* the live icon needs the full mascot artwork (1.35 MB): not on the /try demos (sent to phones) or on touch devices */
+  const onTry = usePathname()?.startsWith("/try") ?? false;
 
   // press W
   useEffect(() => {
@@ -88,7 +91,7 @@ export function MascotExtras() {
 
   // the live tab icon
   useEffect(() => {
-    if (reduce) return;
+    if (reduce || onTry || window.matchMedia("(pointer: coarse)").matches) return;
     const img = new window.Image();
     img.src = "/mascot-112.png";
     let open = "", shut = "", tm: ReturnType<typeof setTimeout> | undefined, asleep: ReturnType<typeof setTimeout> | undefined;
@@ -131,7 +134,7 @@ export function MascotExtras() {
       document.removeEventListener("visibilitychange", vis);
       link.remove();
     };
-  }, [reduce]);
+  }, [reduce, onTry]);
 
   return null;
 }
