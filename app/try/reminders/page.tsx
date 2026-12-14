@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Navbar } from "@/components/Navbar";
 import { RemindersDemo } from "@/components/try/RemindersDemo";
+import { TryHeader } from "@/components/try/TryHeader";
 import { OG_IMAGES } from "@/lib/site";
 
 /*
@@ -21,7 +21,7 @@ function clean(v: string | string[] | undefined, fallback: string) {
 export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
   const b = clean((await searchParams).b, "");
   const title = b ? `A payment reminder demo for ${b} | Flowrate` : "A payment reminder demo | Flowrate";
-  const description = "Tap through a payment reminder as your customer: the WhatsApp, the pay page, the thank-you, and what you see once it's paid.";
+  const description = "Tap through a payment reminder as your customer: the WhatsApp, the checkout, the thank-you, and what you see once it's paid.";
   return {
     title,
     description,
@@ -40,7 +40,7 @@ export default async function TryRemindersPage({ searchParams }: { searchParams:
   const play = sp.play === "1";
   return (
     <>
-      {!play && <Navbar />}
+      {!play && <TryHeader />}
       <RemindersDemo b={b} n={n} j={j} play={play} named={named} />
     </>
   );
