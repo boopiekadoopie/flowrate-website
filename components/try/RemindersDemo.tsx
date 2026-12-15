@@ -107,7 +107,7 @@ const copy = (n: string, banner: boolean, sheet: boolean): Record<K, Copy> => {
     },
     4: {
       tab: "Your invoices",
-      task: banner ? "Now you're the owner. This is your phone." : `Tap ${n}'s invoice to see what happened.`,
+      task: banner ? "Now you're the owner.\nThis is your phone." : `Tap ${n}'s invoice to see what happened.`,
       doneText: "Paid, thanked, reminders stopped.\nNobody had to chase.",
       why: "When they pay with the button, it moves to Paid and the reminders stop by themselves. Paid another way? One tap on Mark paid.",
       target: "row",
@@ -175,7 +175,7 @@ function Tip({ show, down }: { show: boolean; down: boolean }) {
       initial={false}
       animate={show ? { opacity: 1, scale: down ? 0.84 : 1, y: 0 } : { opacity: 0, scale: 1.15, y: 10 }}
       transition={{ type: "spring", stiffness: 520, damping: 32 }}
-      className="pointer-events-none absolute z-40 w-10 h-10 -ml-5 -mt-5 rounded-full bg-[rgba(16,24,40,0.18)] border-2 border-white/90 shadow-[0_6px_16px_rgba(16,24,40,0.28)]"
+      className="pointer-events-none absolute z-40 w-[40px] h-[40px] -ml-[20px] -mt-[20px] rounded-full bg-[rgba(16,24,40,0.18)] border-2 border-white/90 shadow-[0_6px_16px_rgba(16,24,40,0.28)]"
     >
       {down && (
         <motion.span initial={{ scale: 0.6, opacity: 0.7 }} animate={{ scale: 2.2, opacity: 0 }} transition={{ duration: 0.6, ease: EASE }} className="absolute inset-0 rounded-full border-2 border-white/80" />
@@ -1142,8 +1142,15 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
             ))
           : flat(C[k].doneText)}
       </span>
+    ) : isWide ? (
+      C[k].task.split("\n").map((line, i) => (
+        <span key={i}>
+          {i > 0 && <br />}
+          {line}
+        </span>
+      ))
     ) : (
-      C[k].task
+      flat(C[k].task)
     );
 
   const collapse = wide && s.step === 5;
@@ -1289,7 +1296,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
 
                     {/* a real person answers: Andrew's photo (a 3 KB crop) and name, right above the button */}
                     <div className="mt-6 flex items-center gap-3">
-                      <Image src="/andrew-replies-128.webp" alt="" width={40} height={40} unoptimized className="w-10 h-10 shrink-0 rounded-full object-cover" />
+                      <Image src="/andrew-replies-128.webp" alt="" width={40} height={40} unoptimized className="w-[40px] h-[40px] shrink-0 rounded-full object-cover" />
                       <p className="text-[14px] leading-5 text-body">
                         <span className="font-semibold text-heading">Andrew from Flowrate</span> replies on WhatsApp
                       </p>
@@ -1320,7 +1327,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
 
           {/* right, on wide screens: the phone */}
           {/* the same top at every step, step 5 included */}
-          <div className="hidden lg:flex flex-col items-center gap-2 self-start mt-4 sticky top-[84px]">
+          <div className="hidden lg:flex flex-col items-center gap-2 self-start mt-[16px] sticky top-[80px]">
             <Whose owner={s.owner} reduce={reduce} />
             <div style={{ zoom: fit }}>
               <Device s={s} time={statusTime}>{wide ? screen(true) : null}</Device>
