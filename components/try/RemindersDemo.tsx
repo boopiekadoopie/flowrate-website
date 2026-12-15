@@ -2,7 +2,7 @@
 import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useTransform } from "framer-motion";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
-import { HomeBar, StatusBar, SYS } from "@/components/kit/Device";
+import { Bars, HomeBar, StatusBar, SYS, Wifi } from "@/components/kit/Device";
 import { useTimers } from "@/components/playground/kit";
 import { WHATSAPP_NUMBER } from "@/lib/site";
 import { useReduceAfterMount } from "@/lib/useReduceAfterMount";
@@ -34,6 +34,14 @@ const DatesCtx = createContext<Dates>(datesFor(""));
 
 /* No price on the page (Andrew, 14 Dec). Set to true to show the set-up price on the closing card. */
 const SHOW_PRICE = false;
+
+/* the closing card's facts: what's true of what we'd build (FIXES-R4 24). Four at most. */
+const FACTS = [
+  "Customers pay into your own Yoco or Paystack account, so the money comes straight to you, never through us. The moment they pay, the reminders\u00a0stop.",
+  "Paid in cash or by bank transfer? One tap on Mark paid does the\u00a0same.",
+  "Adding an invoice takes a minute on your phone: name, cellphone and amount. Your invoice list opens from a private link. No app to\u00a0install.",
+  "It runs on your own WhatsApp number where possible, or on a new number just for\u00a0reminders.",
+];
 
 /*
  * /try/reminders: a payment reminder, tapped through as the prospect's own customer, then as the owner.
@@ -73,7 +81,7 @@ const AT: Record<Step, S> = {
   2: { ...START, step: 2, msgs: ["reminder"], sheet: true },
   3: { ...START, step: 3, msgs: ["reminder"], sheet: true, paid: true },
   4: { ...START, step: 4, msgs: ["reminder", "receipt"], paid: true, owner: true, banner: true },
-  5: { ...START, step: 5, msgs: ["reminder", "receipt"], paid: true, owner: true, moved: true, armed: true, detail: true, opened: true },
+  5: { ...START, step: 5, msgs: ["reminder", "receipt"], paid: true, owner: true, moved: true, armed: true, opened: true },
 };
 
 type Copy = { tab: string; task: string; doneText: string; why: string; target: Target };
@@ -88,12 +96,12 @@ const copy = (n: string, banner: boolean, sheet: boolean): Record<K, Copy> => {
       tab: "Reminder",
       task: "This went out by itself. Tap Pay invoice, as your customer would.",
       doneText: "The checkout opened.",
-      why: "Nobody has to remember to chase. It goes out every week until the invoice is paid.",
+      why: "No awkward calls, nothing to remember. It goes out every week until the invoice is paid.",
       target: "payInvoice",
     },
     2: {
       tab: "Payment",
-      task: "Tap Pay R6,200.",
+      task: "Tap Pay R6,200. It's a demo, so nothing is charged.",
       doneText: "Paid, without hunting for bank details. Tap Done to see the thank-you.",
       why: "Your customer doesn't have to look for your bank details or ask how much they owe.",
       target: "pay",
@@ -102,18 +110,27 @@ const copy = (n: string, banner: boolean, sheet: boolean): Record<K, Copy> => {
       tab: "Thank-you",
       task: "Tap Done to see the thank-you.",
       doneText: "The thank-you went out by itself, straight after they paid.",
-      why: sheet ? "Paid on the spot, while the reminder was still on their screen." : "Your customer knows the money went through, without having to ask.",
+      why: sheet ? "Paying takes one tap, so fewer people put it off." : "Your customer knows the money went through, without having to ask.",
       target: "done",
     },
     4: {
       tab: "Your invoices",
       task: banner ? "Now you're the owner.\nThis is your phone." : `Tap ${n}'s invoice to see what happened.`,
       doneText: "Paid, thanked, reminders stopped.\nNobody had to chase.",
-      why: "When they pay with the button, it moves to Paid and the reminders stop by themselves. Paid another way? One tap on Mark paid.",
+      why: "When they pay with the button, their invoice moves to Paid by itself. Paid cash? Tap Mark paid next to Thandi.",
       target: "row",
     },
   };
   return { 1: glue(C[1]), 2: glue(C[2]), 3: glue(C[3]), 4: glue(C[4]) };
+};
+
+/* is step k done in this state; the task line this state shows (empty on the closing card) */
+const doneIn = (st: S, k: K) => (k === 1 ? st.sheet || st.step > 1 : k === 2 ? st.paid : k === 3 ? st.paid && st.msgs.includes("receipt") : st.opened);
+const lineOf = (st: S, n: string) => {
+  if (st.step === 5) return "";
+  const k = st.step as K;
+  const c = copy(n, st.banner, st.sheet)[k];
+  return flat(doneIn(st, k) ? c.doneText : c.task);
 };
 
 /* ------------------------------------------------------------------ icons (all 24 px or smaller) */
@@ -158,6 +175,17 @@ const BizAvatar = () => (
     </svg>
   </span>
 );
+const VideoIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-[22px] h-[22px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden>
+    <rect x="2.5" y="6" width="13" height="12" rx="2.6" />
+    <path d="M15.5 10.4 21 7.2v9.6l-5.5-3.2z" />
+  </svg>
+);
+const PhoneIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-[22px] h-[22px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden>
+    <path d="M7.2 3.5 9.4 7.8c.3.6.1 1.3-.4 1.7L7.6 10.6a11.6 11.6 0 0 0 5.8 5.8l1.1-1.4c.4-.5 1.1-.7 1.7-.4l4.3 2.2c.6.3.9 1 .7 1.6l-.6 1.8c-.3.9-1.2 1.4-2.1 1.3C10.6 20.8 3.2 13.4 2.5 5.5c-.1-.9.4-1.8 1.3-2.1l1.8-.6c.6-.2 1.3.1 1.6.7z" />
+  </svg>
+);
 const Battery = () => (
   <svg viewBox="0 0 25 12" className="w-[22px] h-[11px]" fill="none" aria-hidden>
     <rect x="0.5" y="0.5" width="21" height="11" rx="3" stroke="currentColor" opacity="0.4" />
@@ -168,14 +196,14 @@ const Battery = () => (
 
 /* ------------------------------------------------------------------ the tap target: one 2 px ink ring + fingertip */
 /* the Show me fingertip: 40 px, a light ink fill with a white edge, landing on the centre of the target */
-function Tip({ show, down }: { show: boolean; down: boolean }) {
+function Tip({ show, down, dark }: { show: boolean; down: boolean; dark: boolean }) {
   return (
     <motion.span
       aria-hidden
       initial={false}
       animate={show ? { opacity: 1, scale: down ? 0.84 : 1, y: 0 } : { opacity: 0, scale: 1.15, y: 10 }}
       transition={{ type: "spring", stiffness: 520, damping: 32 }}
-      className="pointer-events-none absolute z-40 w-[40px] h-[40px] -ml-[20px] -mt-[20px] rounded-full bg-[rgba(16,24,40,0.18)] border-2 border-white/90 shadow-[0_6px_16px_rgba(16,24,40,0.28)]"
+      className={`pointer-events-none absolute z-40 w-[40px] h-[40px] -ml-[20px] -mt-[20px] rounded-full border-2 shadow-[0_2px_6px_rgba(16,24,40,0.25)] ${dark ? "bg-[rgba(255,255,255,0.24)] border-white" : "bg-[rgba(16,24,40,0.18)] border-white/90"}`}
     >
       {down && (
         <motion.span initial={{ scale: 0.6, opacity: 0.7 }} animate={{ scale: 2.2, opacity: 0 }} transition={{ duration: 0.6, ease: EASE }} className="absolute inset-0 rounded-full border-2 border-white/80" />
@@ -188,21 +216,22 @@ const Ring = ({ on, className }: { on: boolean; className: string }) => (
   <span aria-hidden className={`pointer-events-none absolute z-10 border-2 transition-colors duration-300 ${className} ${on ? "border-[#101828]" : "border-transparent"}`} />
 );
 
-function Finger({ id, tap }: { id: Target; tap: TapState }) {
+function Finger({ id, tap, dark = false }: { id: Target; tap: TapState; dark?: boolean }) {
   const on = tap?.k === id;
   return (
     <span className="pointer-events-none absolute z-20 w-0 h-0 left-1/2 top-1/2">
-      <Tip show={on} down={!!tap?.down && on} />
+      <Tip show={on} down={!!tap?.down && on} dark={dark} />
     </span>
   );
 }
 
-function Tap({ id, hl, tap, children, className = "", ring }: { id: Target; hl: Target | null; tap: TapState; children: ReactNode; className?: string; ring?: string }) {
+const pressed = (tap: TapState, id: Target) => tap?.k === id && tap.down;
+function Tap({ id, hl, tap, children, className = "", ring, dark = false }: { id: Target; hl: Target | null; tap: TapState; children: ReactNode; className?: string; ring?: string; dark?: boolean }) {
   return (
-    <div data-tap={id} className={`relative ${className}`}>
+    <div data-tap={id} className={`relative transition-transform duration-150 ease-out ${pressed(tap, id) ? "scale-[0.98]" : ""} ${className}`}>
       {children}
       {ring && <Ring on={hl === id} className={ring} />}
-      <Finger id={id} tap={tap} />
+      <Finger id={id} tap={tap} dark={dark} />
     </div>
   );
 }
@@ -266,6 +295,10 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
           <span className="block text-[15px] font-semibold text-[#111B21] truncate leading-tight">{b}</span>
           <span className="block text-[12px] text-[#54656F] leading-tight mt-0.5">Business account</span>
         </span>
+        <span aria-hidden className="shrink-0 flex items-center gap-[18px] pr-1 text-[#111B21]/72">
+          <VideoIcon />
+          <PhoneIcon />
+        </span>
       </div>
 
       <div ref={scroller} className={`flex-1 min-h-0 bg-[#EFEAE2] ${fixed ? "overflow-hidden flex flex-col justify-end" : "overflow-y-auto overscroll-contain [scrollbar-width:none]"}`}>
@@ -278,6 +311,14 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
                   <Bubble time="09:00" reduce tail footer={<div className={PAY_BTN}><Ext />Pay invoice</div>}>{text}</Bubble>
                 </div>
               ))}
+            </div>
+          )}
+          {!fixed && (
+            <div aria-hidden className="hidden [@media(min-height:740px)]:block relative -mx-2.5 -mt-1 h-[58px] overflow-hidden">
+              <div className="absolute inset-x-0 bottom-0 px-2.5 flex flex-col">
+                <Bubble time="09:00" reduce tail footer={<div className={PAY_BTN}><Ext />Pay invoice</div>}>{text}</Bubble>
+              </div>
+              <span className="absolute top-1.5 left-1/2 -translate-x-1/2"><DayChip>{dates.wk1}</DayChip></span>
             </div>
           )}
           <DayChip sticky={!fixed}>Today</DayChip>
@@ -378,15 +419,22 @@ function PaySheet({ b, n, s, hl, tap, reduce, safe, payRef, doneRef, onPay, onDo
           <div className="mt-3 text-[13.5px] leading-5">
             <div className={row}><span className="text-[#475467]">For</span><span className="text-[#101828] font-medium text-right [overflow-wrap:anywhere]">{job}</span></div>
             <div className={row}><span className="text-[#475467]">Due</span><span className="text-[#101828] font-medium">{dates.due}</span></div>
-            <div className={row}><span className="text-[#475467]">Pay with</span><span className="text-[#101828] font-medium">Card</span></div>
+            {/* most customers here pay by EFT: two ways to pay, Card picked (a picture of the control, not a control) */}
+            <div className={`${row} items-center`}>
+              <span className="text-[#475467]">Pay with</span>
+              <span className="inline-flex shrink-0 rounded-[8px] bg-[#EEEEF2] p-[2px] text-[12.5px] leading-[22px] font-semibold">
+                <span className="rounded-[6px] bg-white px-2.5 text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.12)]">Card<span className="sr-only"> (picked)</span></span>
+                <span className="px-2.5 text-[#475467]">Instant EFT</span>
+              </span>
+            </div>
           </div>
-          <Tap id="pay" hl={hl} tap={tap} className="mt-2" ring="-inset-[3px] rounded-[15px]">
+          <Tap id="pay" hl={hl} tap={tap} className="mt-2" ring="-inset-[3px] rounded-[15px]" dark>
             <button
               ref={payRef}
               type="button"
               onClick={onPay}
               disabled={s.paid}
-              className={`w-full h-[50px] rounded-[12px] font-bold text-[16px] flex items-center justify-center gap-2 transition-colors duration-300 ${s.paid ? "bg-[#EAF8E6] text-[#1D6B2B] cursor-default" : "bg-[#101828] text-white cursor-pointer"}`}
+              className={`w-full h-[50px] rounded-[12px] font-bold text-[16px] flex items-center justify-center gap-2 transition-colors duration-300 ${s.paid ? "bg-[#EAF8E6] text-[#1D6B2B] cursor-default" : `${pressed(tap, "pay") ? "bg-[#1D2939]" : "bg-[#101828]"} text-white cursor-pointer`}`}
             >
               <AnimatePresence mode="wait" initial={false}>
                 {s.paid ? (
@@ -437,7 +485,16 @@ function RowBody({ row, onMark }: { row: Row; onMark?: () => void }) {
     <>
       <span className="min-w-0 flex-1">
         <span className="block text-[14.5px] leading-[20px] font-semibold text-[#101828] truncate">{row.who}</span>
-        <span className="block text-[12px] leading-[16px] text-[#475467] truncate mt-0.5">{row.sub}</span>
+        <span className="block text-[12px] leading-[16px] text-[#475467] truncate mt-0.5">
+          {row.sub.startsWith("Invoice ") ? (
+            <>
+              <span className="max-[359px]:hidden">Invoice </span>
+              {row.sub.slice(8)}
+            </>
+          ) : (
+            row.sub
+          )}
+        </span>
       </span>
       <span className="shrink-0 min-h-[38px] flex flex-col items-end text-right">
         <span className="block text-[14.5px] leading-[20px] font-bold text-[#101828] tabular-nums">{r(row.amount)}</span>
@@ -456,16 +513,18 @@ function RowBody({ row, onMark }: { row: Row; onMark?: () => void }) {
 const corners = (first: boolean, last: boolean) => `${first ? "rounded-t-[12px]" : ""} ${last ? "rounded-b-[12px]" : ""}`;
 const Hairline = ({ show }: { show: boolean }) => (show ? <span aria-hidden className="absolute top-0 left-3.5 right-0 h-px bg-[#E4E4E8]" /> : null);
 
-function ListRow({ row, first, last, reduce, onMark, flash = false }: { row: Row; first: boolean; last: boolean; reduce: boolean; onMark?: () => void; flash?: boolean }) {
+function ListRow({ row, first, last, reduce, onMark, flash = false, focusRef }: { row: Row; first: boolean; last: boolean; reduce: boolean; onMark?: () => void; flash?: boolean; focusRef?: RefObject<HTMLDivElement | null> }) {
   return (
     <motion.div
+      ref={focusRef}
+      tabIndex={focusRef ? -1 : undefined}
       data-row={row.id}
       layoutId={reduce ? undefined : `row-${row.id}`}
       layout={reduce ? false : "position"}
       initial={flash && !reduce ? { backgroundColor: "#EAF8E6" } : false}
       animate={{ backgroundColor: "#FFFFFF" }}
       transition={{ duration: 0.38, ease: EASE, backgroundColor: { duration: 1.4, delay: 0.5, ease: "easeOut" } }}
-      className={`relative ${row.mark ? "z-[2]" : ""} mx-3 h-[56px] bg-white px-3.5 flex items-center gap-3 ${corners(first, last)}`}
+      className={`relative ${row.mark ? "z-[2]" : ""} mx-3 h-[56px] bg-white px-3.5 flex items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#101828] ${corners(first, last)}`}
     >
       <Hairline show={!first} />
       <RowBody row={row} onMark={onMark} />
@@ -493,9 +552,38 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
   const before: Row = { id: "0519", who: "Kgosi Builders", amount: 3600, sub: "Reminders stopped", paid: true };
   const waiting = s.marked ? [vanWyk] : [thandi, vanWyk];
   const owed = (s.moved ? 0 : AMOUNT) + (s.marked ? 0 : THANDI) + VANWYK;
+  /* the next reminders go to everyone still owing: Tanya drops off as she moves to Paid, Thandi when she's marked paid */
+  const nextFor = [s.moved ? "" : n, s.marked ? "" : "Thandi M.", "Van Wyk Farms"].filter(Boolean).join(", ");
+  /* after Mark paid, focus follows Thandi's row to Paid (only when it was just tapped, not when a step opens marked) */
+  const thandiRef = useRef<HTMLDivElement>(null);
+  const wasMarked = useRef(s.marked);
+  useEffect(() => {
+    if (s.marked && !wasMarked.current) {
+      const t = setTimeout(() => thandiRef.current?.focus({ preventScroll: true }), 60);
+      wasMarked.current = true;
+      return () => clearTimeout(t);
+    }
+    wasMarked.current = s.marked;
+  }, [s.marked]);
   const headRef = useRef<HTMLSpanElement>(null);
   const rowBtnRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  /* Tab stays inside the open detail: Close is the one control in it. (Focus someone moved elsewhere on purpose,
+     like the desktop card's Next, is left alone.) */
+  useEffect(() => {
+    if (!s.detail) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const dlg = closeRef.current?.closest('[role="dialog"]');
+      const a = document.activeElement;
+      if (!dlg || (a && a !== document.body && !dlg.contains(a))) return;
+      e.preventDefault();
+      closeRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [s.detail]);
   useEffect(() => {
     if (s.detail) {
       wasOpen.current = true;
@@ -520,7 +608,7 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
       className={`relative z-[1] mx-3 bg-white ${corners(first, last)}`}
     >
       <Hairline show={!first} />
-      <button ref={rowBtnRef} type="button" onClick={() => { if (s.moved) onRow(); }} aria-disabled={!s.moved || undefined} className="w-full h-[56px] px-3.5 flex items-center gap-3 text-left cursor-pointer aria-disabled:cursor-default">
+      <button ref={rowBtnRef} type="button" onClick={() => { if (s.moved) onRow(); }} aria-disabled={!s.moved || undefined} className={`w-full h-[56px] px-3.5 flex items-center gap-3 text-left cursor-pointer aria-disabled:cursor-default transition-transform duration-150 ease-out ${pressed(tap, "row") ? "scale-[0.98]" : ""}`}>
         <RowBody row={mine} />
       </button>
       {/* drawn inside the row, so the row under it can't cover it and it never sticks out of the list */}
@@ -552,13 +640,13 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
           </div>
         </div>
         <LayoutGroup>
-          <div className="flex-1 min-h-0 overflow-hidden pb-3">
+          <div className={`flex-1 min-h-0 overflow-hidden ${fixed ? "pb-3" : "pb-[34px]"}`}>
             <SectionHead reduce={reduce}>Still to pay</SectionHead>
             {!s.moved && mineRow(true, false)}
             {waiting.map((w, i) => <ListRow key={w.id} row={w} first={s.moved && i === 0} last={i === waiting.length - 1} reduce={reduce} onMark={onMark} />)}
             <SectionHead reduce={reduce}>Paid</SectionHead>
             {s.moved && mineRow(true, false)}
-            {s.marked && <ListRow key="0531" row={thandi} first={!s.moved} last={false} reduce={reduce} flash />}
+            {s.marked && <ListRow key="0531" row={thandi} first={!s.moved} last={false} reduce={reduce} flash focusRef={thandiRef} />}
             <ListRow row={before} first={!s.moved && !s.marked} last reduce={reduce} />
             {/* the system keeps going for everyone who hasn't paid */}
             <SectionHead reduce={reduce}>Next reminders</SectionHead>
@@ -566,7 +654,7 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
               <span aria-hidden className="shrink-0 text-[#667085]"><Said /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[14.5px] leading-[20px] font-semibold text-[#101828]">{dates.next}, 09:00</span>
-                <span className="block text-[12px] leading-[16px] text-[#475467] truncate mt-0.5">{s.marked ? "Van Wyk Farms" : "Thandi M., Van Wyk Farms"}</span>
+                <span className="block text-[12px] leading-[16px] text-[#475467] truncate mt-0.5">{nextFor}</span>
               </span>
             </div>
           </div>
@@ -579,6 +667,7 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
           <motion.div
             key="detail"
             role="dialog"
+            aria-modal="true"
             aria-label={`${n}, invoice 0527`}
             initial={reduce ? false : { y: "105%" }}
             animate={{ y: 0 }}
@@ -586,10 +675,7 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
             transition={{ duration: 0.38, ease: EASE }}
             className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[14px] bg-white ${fixed ? "top-[252px]" : "top-[104px]"}`}
           >
-            <button type="button" onClick={onClose} aria-label="Close" className="relative shrink-0 mx-auto h-[22px] w-20 flex items-center justify-center cursor-pointer before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-['']">
-              <Grabber />
-            </button>
-            <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-1.5 pb-[34px]">
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-1.5 pb-[40px]">
               <div className="flex items-start justify-between gap-3">
                 <span className="min-w-0">
                   <span ref={headRef} tabIndex={-1} className="block text-[16px] font-bold truncate outline-none">{n}</span>
@@ -601,7 +687,7 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
                 <span className="inline-flex items-center h-[22px] px-2 rounded-[6px] bg-[#EAF8E6] text-[#1D6B2B] text-[11.5px] font-bold">Paid in full</span>
                 <span className="inline-flex items-center h-[22px] px-2 rounded-[6px] bg-[#F2F2F7] text-[#344054] text-[11.5px] font-semibold">Reminders stopped</span>
               </div>
-              <ol className="mt-3 space-y-2">
+              <ol className="mt-3 space-y-[4px]">
                 {timeline.map(([when, what, kind], i) => (
                   <motion.li
                     key={i}
@@ -619,6 +705,9 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
                 ))}
               </ol>
             </div>
+            <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="order-first relative shrink-0 mx-auto h-[22px] w-20 flex items-center justify-center cursor-pointer before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-['']">
+              <Grabber />
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -719,7 +808,11 @@ function MiniStatus({ s, time }: { s: S; time: string }) {
   return (
     <div aria-hidden className="relative h-5 px-[26px] flex items-center justify-between text-[11px] font-semibold text-[#0B0C0E] tabular-nums transition-colors duration-300" style={{ background: statusBg(s), fontFamily: SYS }}>
       <span>{time}</span>
-      <Battery />
+      <span className="flex items-center gap-[5px]" style={{ fontSize: 10 }}>
+        <Bars c="#0B0C0E" />
+        <Wifi c="#0B0C0E" />
+        <Battery />
+      </span>
       <span aria-hidden className={`absolute inset-0 bg-[#101828]/[0.24] transition-opacity duration-300 ${s.detail ? "opacity-100" : "opacity-0"}`} />
     </div>
   );
@@ -764,7 +857,10 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const { later, clear } = useTimers();
   const wide = useWide();
   const dates = datesFor(useSyncExternalStore(noSub, todayKey, () => ""));
+  /* before the page's script runs (a slow phone's first seconds) nothing is ringed and Show me waits: a tap would do nothing yet */
+  const mounted = useSyncExternalStore(noSub, () => true, () => false);
   const C = copy(n, s.banner, s.sheet);
+  const [hush, setHush] = useState<string | null>(null);
   /* one live region for screen readers (nothing that takes focus is live): the task line, or what a tap just did */
   const [note, setNote] = useState<{ text: string; on: string } | null>(null);
   const taskLineRef = useRef("");
@@ -817,6 +913,8 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
 
   /* every tap shows its result first ("Done"), then the next step slides in. The pauses stay with reduced motion. */
   const replaceNext = useRef(false);
+  const backNext = useRef(false);
+  const nRef = useRef(n);
   const act = useCallback(
     (t: Target | "close" | "mark") => {
       if (play) return;
@@ -824,7 +922,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
         if (!sRef.current.owner || sRef.current.marked) return;
         const owed = (sRef.current.moved ? 0 : AMOUNT) + VANWYK;
         setS((p) => ({ ...p, marked: true }));
-        setNote({ text: `Thandi M. marked paid. Owed to you: ${r(owed)}.`, on: taskLineRef.current });
+        setNote({ text: `Thandi M. marked paid. Her reminders stop. Owed to you: ${r(owed)}.`, on: taskLineRef.current });
         return;
       }
       if (t === "payInvoice") {
@@ -837,10 +935,13 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
         /* no sheet check here: Done may already have closed it (that was the round-1 dead end) */
         later(1700, () => setS((p) => (p.paid && p.step <= 2 ? { ...p, step: 3 } : p)));
       } else if (t === "done") {
-        /* closing the checkout without paying goes back to the reminder (and takes the place of the checkout in
-           the history, so Back doesn't open it again); after paying it's the thank-you step */
-        if (sRef.current.paid) setDid((d) => d | 8);
-        else if (sRef.current.step === 2) replaceNext.current = true;
+        /* closing the checkout without paying goes back to the reminder (stepping back in the history too, so Back
+           doesn't open it again); after paying it's the thank-you step. The line focus is about to read stays out
+           of the live region. */
+        const cur0 = sRef.current;
+        if (cur0.paid) setDid((d) => d | 8);
+        else if (cur0.step === 2) backNext.current = true;
+        if (cur0.sheet) setHush(lineOf(cur0.paid ? { ...cur0, sheet: false, step: Math.max(cur0.step, 3) as Step, msgs: ["reminder", "receipt"] } : { ...cur0, sheet: false, step: 1 }, nRef.current));
         setS((p) => (p.sheet ? { ...p, sheet: false, step: p.paid ? (Math.max(p.step, 3) as Step) : 1 } : p));
         later(420, () => setS((p) => (p.paid && !p.sheet && !p.msgs.includes("receipt") ? { ...p, msgs: [...p.msgs, "receipt"] } : p)));
       } else if (t === "row") {
@@ -867,14 +968,15 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
 
   const didStep = (k: K) => (did & (1 << k)) !== 0;
   /* step 3 counts as done once it's paid and thanked, so opening the checkout again can't undo it */
-  const stepDone = (k: K) => (k === 1 ? s.sheet || s.step > 1 : k === 2 ? s.paid : k === 3 ? s.paid && s.msgs.includes("receipt") : s.opened);
+  const stepDone = (k: K) => doneIn(s, k);
 
   const cur = s.step === 5 ? null : (s.step as K);
-  const hl: Target | null = play || !cur || stepDone(cur) || busy ? null : cur === 4 && !s.armed ? null : C[cur].target;
-  /* what the live region says: the task line, or what a tap just did (until the task line changes) */
-  const taskLine = cur ? flat(stepDone(cur) ? C[cur].doneText : C[cur].task) : "";
-  const live = note && note.on === taskLine ? note.text : taskLine;
-  useEffect(() => { taskLineRef.current = taskLine; });
+  const hl: Target | null = play || !mounted || !cur || stepDone(cur) || busy ? null : cur === 4 && !s.armed ? null : C[cur].target;
+  /* what the live region says: the task line, or what a tap just did (until the task line changes). A line that focus
+     is about to read (after Done, Next, Start again) stays out of it, so it isn't read twice. */
+  const taskLine = lineOf(s, n);
+  const live = note && note.on === taskLine ? note.text : taskLine === hush ? "" : taskLine;
+  useEffect(() => { taskLineRef.current = taskLine; nRef.current = n; });
 
   /* Show me: first bring the target to the middle of the screen, then the fingertip lands beside it, presses,
      and the real action runs on the lift */
@@ -898,16 +1000,19 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     later(wait + 620, () => { act(k); setTap(null); setBusy(false); });
   };
 
-  const goTo = (k: Step) => {
+  const goTo = (k: Step, keep = true) => {
     clear();
     setTap(null);
     setBusy(false);
-    setS(AT[k]);
+    const to = { ...AT[k], marked: keep && sRef.current.marked };
+    /* closing the checkout this way moves focus to the task line (below), which reads it */
+    setHush(sRef.current.sheet && !to.sheet ? lineOf(to, n) : null);
+    setS(to);
   };
   const focusAfter = useRef<"task" | "end" | null>(null);
-  const startAgain = () => { setDid(0); focusAfter.current = "task"; goTo(1); };
+  const startAgain = () => { setDid(0); focusAfter.current = "task"; goTo(1, false); setHush(lineOf(AT[1], n)); };
   const next = () => {
-    if (s.step === 3) { focusAfter.current = "task"; goTo(4); }
+    if (s.step === 3) { focusAfter.current = "task"; goTo(4); setHush(lineOf(AT[4], n)); }
     else if (s.step === 4) { focusAfter.current = "end"; setS((p) => ({ ...p, step: 5, banner: false })); }
   };
 
@@ -921,12 +1026,12 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const hadSheet = useRef(false);
   useEffect(() => {
     if (!play && hadSheet.current && !s.sheet) {
-      const t = setTimeout(focusTask, 80);
+      const t = setTimeout(focusTask, s.paid ? 480 : 80);
       hadSheet.current = s.sheet;
       return () => clearTimeout(t);
     }
     hadSheet.current = s.sheet;
-  }, [play, s.sheet, focusTask]);
+  }, [play, s.sheet, s.paid, focusTask]);
   useEffect(() => {
     const f = focusAfter.current;
     if (!f) return;
@@ -943,11 +1048,15 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     const onPop = (e: PopStateEvent) => {
       const k = (e.state as { tryStep?: unknown } | null)?.tryStep;
       if (typeof k !== "number" || k < 1 || k > 5) return;
-      if (sRef.current.step !== k) fromPop.current = true;
+      /* our own step back after an unpaid Done lands on the step we're already on: nothing to change */
+      if (sRef.current.step === k) return;
+      fromPop.current = true;
       clear();
       setTap(null);
       setBusy(false);
-      setS(AT[k as Step]);
+      const to = { ...AT[k as Step], marked: sRef.current.marked };
+      setHush(sRef.current.sheet && !to.sheet ? lineOf(to, nRef.current) : null);
+      setS(to);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -957,10 +1066,14 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     if (histStep.current === null) window.history.replaceState({ ...(window.history.state ?? {}), tryStep: s.step }, "");
     else if (fromPop.current) fromPop.current = false;
     else if (histStep.current !== s.step) {
-      if (replaceNext.current) window.history.replaceState({ ...(window.history.state ?? {}), tryStep: s.step }, "");
-      else window.history.pushState({ tryStep: s.step }, "");
+      /* closing the checkout unpaid: step back to the reminder's own entry when there is one (Back then leaves the
+         demo's first step, not a copy of it); otherwise take the checkout's place */
+      if (backNext.current && (window.history.state as { from?: unknown } | null)?.from === s.step) window.history.back();
+      else if (replaceNext.current || backNext.current) window.history.replaceState({ ...(window.history.state ?? {}), tryStep: s.step }, "");
+      else window.history.pushState({ tryStep: s.step, from: histStep.current }, "");
     }
     replaceNext.current = false;
+    backNext.current = false;
     histStep.current = s.step;
   }, [s.step, play]);
 
@@ -978,22 +1091,41 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     const step = s.step;
     const t = setTimeout(() => {
       if (step === 1) { window.scrollTo({ top: 0, behavior }); return; }
-      const el = step === 5 ? endRef.current : barRef.current;
-      if (!el) return;
-      if (step !== 5) {
-        /* don't move the page under a thumb that's already aiming: if the step bar and the next thing to tap are
-           both on screen, stay put */
-        const bar = el.getBoundingClientRect();
-        /* step 4: the invoice is about to move down into Paid, just above Kgosi Builders' row, so check that spot */
-        const sel = step === 4 ? '[data-row="0519"]' : `[data-tap="${copy("", false, false)[step as K].target}"]`;
-        const target = document.querySelector<HTMLElement>(sel)?.getBoundingClientRect();
-        if (bar.top >= HEADER && target && target.top >= HEADER && target.bottom <= window.innerHeight) return;
+      if (step === 5) {
+        const e = endRef.current;
+        if (e) window.scrollTo({ top: Math.max(0, e.getBoundingClientRect().top + window.scrollY - HEADER - GAP), behavior });
+        return;
       }
-      const y = el.getBoundingClientRect().top + window.scrollY - HEADER - GAP;
-      window.scrollTo({ top: Math.max(0, y), behavior });
+      /* never move a target that's already on screen (a thumb may be aiming at it). Otherwise show the step bar and
+         the target together if they fit, or rest the target low on the screen. */
+      const bar = barRef.current?.getBoundingClientRect();
+      /* step 4: the invoice is about to move down into Paid, landing just above the first row there (Kgosi
+         Builders, or Thandi once she's marked paid), so the spot to check is that row's top less one row */
+      const sel = step === 4 ? `[data-row="${sRef.current.marked ? "0531" : "0519"}"]` : `[data-tap="${copy("", false, false)[step as K].target}"]`;
+      const r0 = document.querySelector<HTMLElement>(sel)?.getBoundingClientRect();
+      if (!bar || !r0) return;
+      const tgt = step === 4 ? { top: r0.top - 56, bottom: r0.top } : r0;
+      const top = HEADER + GAP;
+      const bottom = window.innerHeight - 16;
+      if (tgt.top >= HEADER && tgt.bottom <= bottom) return;
+      const dy = tgt.bottom - bar.top <= bottom - top ? bar.top - top : tgt.bottom - bottom;
+      window.scrollTo({ top: Math.max(0, window.scrollY + dy), behavior });
     }, step === 5 ? 320 : step === 4 ? 650 : 0);
     return () => clearTimeout(t);
   }, [s.step, play, wide, reduce]);
+
+  /* phones: after the invoice detail closes at step 4, bring the step bar (with Next in it) back if it's under the header */
+  const hadDetail = useRef(false);
+  useEffect(() => {
+    const was = hadDetail.current;
+    hadDetail.current = s.detail;
+    if (play || wide || !was || s.detail || s.step !== 4) return;
+    const t = setTimeout(() => {
+      const bar = barRef.current?.getBoundingClientRect();
+      if (bar && bar.top < HEADER) window.scrollTo({ top: Math.max(0, window.scrollY + bar.top - HEADER - GAP), behavior: reduce ? "instant" : "smooth" });
+    }, 320);
+    return () => clearTimeout(t);
+  }, [s.detail, s.step, play, wide, reduce]);
 
   /* ---------------- ?play=1: the same flow on its own, as a loop */
   const [cap, setCap] = useState(0);
@@ -1034,7 +1166,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const view = still ? AT[5] : s;
   const statusTime = view.owner ? "09:05" : view.paid ? "09:04" : "09:00";
   const fit = useFit(PHONE_H, play ? 220 : 150);
-  const screen = (fixed: boolean) => <Screen b={b} n={n} s={view} hl={hl} tap={still ? null : tap} reduce={reduce} safe={fixed} fixed={fixed} intro={intro} payRef={payRef} doneRef={doneRef} act={act} />;
+  const screen = (fixed: boolean) => <Screen b={b} n={n} s={view} hl={hl} tap={still ? null : tap} reduce={reduce} safe fixed={fixed} intro={intro} payRef={payRef} doneRef={doneRef} act={act} />;
 
   /* ---------------- play layout: the phone and a caption, nothing else */
   if (play) {
@@ -1115,7 +1247,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
           type="button"
           onClick={showMe}
           aria-label="Not sure? Show me"
-          disabled={busy || (k === 4 && !s.armed)}
+          disabled={!mounted || busy || (k === 4 && !s.armed)}
           className="group relative shrink-0 h-7 inline-flex items-center px-1 -mx-1 text-[14px] font-semibold text-heading/72 cursor-pointer hover:text-heading disabled:opacity-45 disabled:cursor-default before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']"
         >
           <span className="max-[359px]:hidden">Not sure?&nbsp;</span>
@@ -1134,16 +1266,18 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   /* "Done" is marked by weight (and an ink tick), never by colour */
   const taskText = (k: K, isWide = false) =>
     stepDone(k) ? (
-      <span className="font-bold">
-        <Tick className="inline-block w-[0.95em] h-[0.95em] -mt-[0.18em] mr-1.5 align-middle" />
-        {isWide
-          ? C[k].doneText.split("\n").map((line, i) => (
-              <span key={i}>
-                {i > 0 && <br />}
-                {line}
-              </span>
-            ))
-          : flat(C[k].doneText)}
+      <span className="font-bold grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 items-start">
+        <Tick className="w-[0.95em] h-[0.95em] mt-[0.2em]" />
+        <span>
+          {isWide
+            ? C[k].doneText.split("\n").map((line, i) => (
+                <span key={i}>
+                  {i > 0 && <br />}
+                  {line}
+                </span>
+              ))
+            : flat(C[k].doneText)}
+        </span>
       </span>
     ) : isWide ? (
       C[k].task.split("\n").map((line, i) => (
@@ -1176,14 +1310,11 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
               aria-hidden={collapse || undefined}
               inert={collapse}
             >
-              <motion.h1
-                initial={reduce ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, ease: EASE }}
+              <h1
                 className="font-display uppercase text-heading text-[length:clamp(21px,6.2vw,26px)] sm:text-[36px] lg:text-[37px] xl:text-[40px] leading-[1.04] tracking-[-0.02em] [text-wrap:balance]"
               >
                 Still chasing customers to pay you?
-              </motion.h1>
+              </h1>
               <p className="sm:hidden mt-2 text-[14.5px] leading-[1.42] text-body [text-wrap:pretty]">
                 A friendly WhatsApp from <span className="font-semibold text-heading [overflow-wrap:anywhere]">{b}</span> every week until they pay. First see what your customer gets. Then see what you{"\u00a0"}get.
               </p>
@@ -1218,16 +1349,12 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                         <MiniStatus s={s} time={statusTime} />
                         {screen(false)}
                       </div>
+                      <span aria-hidden className="pointer-events-none absolute z-30 left-1/2 -translate-x-1/2 bottom-[8px] w-[134px] h-[5px] rounded-full bg-[#0B0C0E]/85" />
                       <ScreenEdge />
                     </div>
                   </div>
                 </div>
-                {cur && (
-                  <div className="mt-3 space-y-1">
-                    <p className="text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]">{C[cur].why}</p>
-                    {s.sheet && <p className="text-[13px] text-body">Demo only: no money moves.</p>}
-                  </div>
-                )}
+                {cur && <p className="mt-3 text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]">{C[cur].why}</p>}
               </div>
             )}
 
@@ -1253,14 +1380,16 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                         exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -8, transition: { duration: 0.18 } }}
                         transition={{ duration: 0.3, ease: EASE }}
                       >
-                        {/* while it's to do, "Show me" sits beside the task; once it's done, Next sits under it (3b and 4b alike) */}
+                        {/* while it's to do, "Show me" sits beside the task; once it's done (3b, 4b) it's the task, the why,
+                            then Next closing the card */}
                         <div className={`mt-3 ${cur >= 3 && stepDone(cur) ? "" : "flex flex-wrap items-start justify-between gap-x-5 gap-y-3"}`}>
                           <p ref={taskWideRef} data-k={cur} tabIndex={-1} className="min-w-0 basis-[280px] flex-1 text-[20px] leading-[1.35] font-semibold text-heading outline-none [overflow-wrap:anywhere] [text-wrap:pretty]">
                             {taskText(cur, true)}
                           </p>
-                          {action(cur) && <div className={cur >= 3 && stepDone(cur) ? "mt-4" : "shrink-0 max-w-full pt-1"}>{action(cur)}</div>}
+                          {action(cur) && !(cur >= 3 && stepDone(cur)) && <div className="shrink-0 max-w-full pt-1">{action(cur)}</div>}
                         </div>
                         <p className="mt-3 text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]">{C[cur].why}</p>
+                        {cur >= 3 && stepDone(cur) && action(cur) && <div className="mt-5">{action(cur)}</div>}
                       </motion.div>
                     </AnimatePresence>
                   </motion.div>
@@ -1270,7 +1399,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                     initial={reduce ? false : { opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.34, ease: EASE }}
-                    className="rounded-2xl bg-paper border border-line p-5 sm:p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+                    className="relative z-[1] rounded-2xl bg-paper border border-line p-5 sm:p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
                   >
                     <h2 ref={endHeadRef} tabIndex={-1} className="font-display uppercase text-heading text-[24px] sm:text-[28px] leading-[1.06] tracking-[-0.02em] [text-wrap:balance] [overflow-wrap:anywhere] outline-none">
                       {named ? `Want this for ${b}?` : "Want this for your business?"}
@@ -1278,10 +1407,14 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                     <p className="mt-3 text-[16px] leading-[1.55] text-heading [text-wrap:pretty]">
                       Flowrate sets this up for you: the WhatsApp reminders, the pay button, the thank-you and your invoice list. Add an invoice once, and it chases until it&apos;s{"\u00a0"}paid.
                     </p>
-                    <ul className="mt-4 border-y border-line divide-y divide-line text-[15px] leading-[1.5] text-heading/72">
-                      <li className="py-2.5 [text-wrap:pretty]">Your customers pay through your own Yoco or Paystack account, so the money lands in your account, never ours. The moment they pay, the reminders{"\u00a0"}stop.</li>
-                      <li className="py-2.5 [text-wrap:pretty]">Paid cash or by bank transfer? Tap Mark paid and the reminders{"\u00a0"}stop.</li>
-                      <li className="py-2.5 [text-wrap:pretty]">Your invoice list is a private link only you can open. No app to{"\u00a0"}install.</li>
+                    {/* four facts, a tight list (12 px apart), each with a small ink tick */}
+                    <ul className="mt-4 pt-4 border-t border-line space-y-3 text-[15px] leading-[1.5] text-heading/72">
+                      {FACTS.map((f) => (
+                        <li key={f} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 items-start [text-wrap:pretty]">
+                          <Tick className="w-[14px] h-[14px] mt-[5px] text-heading/48" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
                     </ul>
                     {SHOW_PRICE && <p className="mt-3 text-[15px] font-semibold text-heading">Set up from R6,500, then R650 a month.</p>}
 
@@ -1301,7 +1434,8 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                     <div className="mt-6 flex items-center gap-3">
                       <Image src="/andrew-replies-128.webp" alt="" width={40} height={40} unoptimized className="w-[40px] h-[40px] shrink-0 rounded-full object-cover" />
                       <p className="text-[14px] leading-5 text-body">
-                        <span className="font-semibold text-heading">Andrew from Flowrate</span> replies on WhatsApp
+                        <span className="font-semibold text-heading">Andrew from Flowrate</span> replies{"\u00a0"}on{"\u00a0"}WhatsApp
+                        <span className="block mt-0.5 text-[13px] leading-[18px] text-heading/64">Flowrate builds simple tools that take admin off business owners&apos; hands.</span>
                       </p>
                     </div>
                     {/* the site's PrimaryButton look (uppercase, green, 8 px radius), with the WhatsApp glyph in place of the arrow */}
@@ -1314,7 +1448,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                       <WaGlyph />
                       Message us on WhatsApp
                     </a>
-                    <p className="mt-3 text-[14px] leading-[1.5] text-heading/72 [text-wrap:pretty]">We&apos;ll ask how you invoice now and give you a fixed price before anything starts. No{"\u00a0"}obligation.</p>
+                    <p className="mt-3 text-[14px] leading-[1.5] text-heading/72 [text-wrap:pretty]">We&apos;ll ask how you invoice now, then give you a fixed set-up price and a fixed monthly price before anything starts. No{"\u00a0"}obligation.</p>
                     <button type="button" onClick={startAgain} className="mt-1 -ml-1 px-1 inline-flex items-center h-11 text-[14px] font-semibold text-heading underline decoration-heading/30 underline-offset-4 hover:decoration-heading cursor-pointer">
                       Start again
                     </button>

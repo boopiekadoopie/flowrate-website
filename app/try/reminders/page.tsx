@@ -20,21 +20,24 @@ function clean(v: string | string[] | undefined, fallback: string) {
 
 export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
   const b = clean((await searchParams).b, "");
-  const title = b ? `A payment reminder demo for ${b} | Flowrate` : "A payment reminder demo | Flowrate";
-  const description = "Tap through a payment reminder as your customer: the WhatsApp, the checkout, the thank-you, and what you see once it's paid.";
+  /* what the link preview says in WhatsApp (the owner's own problem first). There's no share image made for this
+     page yet, so it keeps the home page's. */
+  const title = b ? `Still chasing customers to pay you? A demo for ${b}` : "Still chasing customers to pay you? | Flowrate";
+  const description = "One minute: the WhatsApp your customer gets, paying with one tap, and the invoice moving to Paid on your phone.";
   return {
-    title,
+    title: { absolute: title },
     description,
     robots: { index: false, follow: false },
     alternates: { canonical: "/try/reminders" },
-    openGraph: { title, description, url: "/try/reminders", images: OG_IMAGES },
+    openGraph: { title, description, url: "/try/reminders", siteName: "Flowrate", type: "website", images: OG_IMAGES },
+    twitter: { card: "summary_large_image", title, description, images: OG_IMAGES.map((i) => i.url) },
   };
 }
 
 export default async function TryRemindersPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const named = clean(sp.b, "") !== "";
-  const b = clean(sp.b, "Your Business");
+  const b = clean(sp.b, "Your business");
   const n = clean(sp.n, "Pieter");
   const j = clean(sp.j, "Call-out and repairs");
   const play = sp.play === "1";

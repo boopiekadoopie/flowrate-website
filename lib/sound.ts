@@ -76,7 +76,8 @@ if (typeof window !== "undefined") {
   const unlock = () => {
     const c = context();
     if (c && c.state === "suspended") c.resume().catch(() => {});
-    if (read()) NAMES.forEach(load);
+    /* the /try demos are sent to phones and play no sounds: don't download the kit there */
+    if (read() && !window.location.pathname.startsWith("/try")) NAMES.forEach(load);
     window.removeEventListener("pointerdown", unlock, true);
     window.removeEventListener("keydown", unlock, true);
     window.removeEventListener("touchstart", unlock, true);
