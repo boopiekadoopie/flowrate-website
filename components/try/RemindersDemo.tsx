@@ -313,12 +313,16 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
               ))}
             </div>
           )}
+          {/* tall phones: last week's reminder peeks out under the chat header, its date chip floating over the
+              bubble and its Pay invoice button whole (the words above are scrolled away, so they aren't drawn) */}
           {!fixed && (
-            <div aria-hidden className="hidden [@media(min-height:740px)]:block relative -mx-2.5 -mt-1 h-[58px] overflow-hidden">
+            <div aria-hidden className="hidden [@media(min-height:740px)]:block relative -mx-2.5 -mt-1 h-[76px] overflow-hidden">
               <div className="absolute inset-x-0 bottom-0 px-2.5 flex flex-col">
-                <Bubble time="09:00" reduce tail footer={<div className={PAY_BTN}><Ext />Pay invoice</div>}>{text}</Bubble>
+                <Bubble time="09:00" reduce tail footer={<div className={PAY_BTN}><Ext />Pay invoice</div>}>
+                  <span className="invisible">{text}</span>
+                </Bubble>
               </div>
-              <span className="absolute top-1.5 left-1/2 -translate-x-1/2"><DayChip>{dates.wk1}</DayChip></span>
+              <span className="absolute top-1 left-1/2 -translate-x-1/2"><DayChip>{dates.wk1}</DayChip></span>
             </div>
           )}
           <DayChip sticky={!fixed}>Today</DayChip>
@@ -1114,18 +1118,25 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     return () => clearTimeout(t);
   }, [s.step, play, wide, reduce]);
 
-  /* phones: after the invoice detail closes at step 4, bring the step bar (with Next in it) back if it's under the header */
-  const hadDetail = useRef(false);
+  /* phones: when the checkout closes after paying (3b) or the invoice detail closes (4b), Next is the thing to tap.
+     If it isn't on screen (the bar went up under the header while the person scrolled to the phone), bring the
+     step bar back under the header. */
+  const hadOverlay = useRef(false);
   useEffect(() => {
-    const was = hadDetail.current;
-    hadDetail.current = s.detail;
-    if (play || wide || !was || s.detail || s.step !== 4) return;
+    const open = s.sheet || s.detail;
+    const was = hadOverlay.current;
+    hadOverlay.current = open;
+    if (play || wide || !was || open || !((s.step === 3 && s.paid) || s.step === 4)) return;
     const t = setTimeout(() => {
-      const bar = barRef.current?.getBoundingClientRect();
-      if (bar && bar.top < HEADER) window.scrollTo({ top: Math.max(0, window.scrollY + bar.top - HEADER - GAP), behavior: reduce ? "instant" : "smooth" });
-    }, 320);
+      const el = barRef.current;
+      const bar = el?.getBoundingClientRect();
+      if (!el || !bar) return;
+      const nx = [...el.querySelectorAll("button")].find((x) => /^Next/.test(x.textContent?.trim() ?? ""))?.getBoundingClientRect() ?? bar;
+      if (nx.top >= HEADER && nx.bottom <= window.innerHeight - 16) return;
+      window.scrollTo({ top: Math.max(0, window.scrollY + bar.top - HEADER - GAP), behavior: reduce ? "instant" : "smooth" });
+    }, s.step === 3 ? 520 : 320);
     return () => clearTimeout(t);
-  }, [s.detail, s.step, play, wide, reduce]);
+  }, [s.sheet, s.detail, s.step, s.paid, play, wide, reduce]);
 
   /* ---------------- ?play=1: the same flow on its own, as a loop */
   const [cap, setCap] = useState(0);
@@ -1354,7 +1365,8 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                     </div>
                   </div>
                 </div>
-                {cur && <p className="mt-3 text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]">{C[cur].why}</p>}
+                {/* at least two lines tall, so a shorter why doesn't pull the page up under a thumb at the bottom */}
+                {cur && <p className="mt-3 min-h-[3em] text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]">{C[cur].why}</p>}
               </div>
             )}
 
