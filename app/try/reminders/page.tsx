@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { RemindersDemo } from "@/components/try/RemindersDemo";
 import { TryHeader } from "@/components/try/TryHeader";
-import { OG_IMAGES } from "@/lib/site";
 
 /*
  * A payment reminder, tapped through as the prospect's own customer. Unlisted: sent as a link
@@ -11,26 +10,34 @@ import { OG_IMAGES } from "@/lib/site";
 
 type SP = Promise<{ [key: string]: string | string[] | undefined }>;
 
-/* plain text only, one line, at most 40 characters (React escapes it when it renders) */
+/* plain text only, one line, at most 40 characters, cut at a word break (React escapes it when it renders).
+   One long word with no break is cut at 40. */
 function clean(v: string | string[] | undefined, fallback: string) {
   const raw = (Array.isArray(v) ? v[0] : v) ?? "";
-  const t = raw.replace(/[\u0000-\u001F\u007F<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 40).trim();
+  const s = raw.replace(/[\u0000-\u001F\u007F<>]/g, "").replace(/\s+/g, " ").trim();
+  const t = (s.length <= 40 || s[40] === " " ? s.slice(0, 40) : s.slice(0, 40).replace(/\s+\S*$/, "")).trim();
   return t || fallback;
 }
 
+/* this page's own share picture: the headline over the reminder with its Pay invoice button (no ask, no names) */
+const OG = [{ url: "/og-try-reminders.jpg", width: 1200, height: 630, alt: "Still chasing customers to pay you? A WhatsApp payment reminder with a Pay invoice button." }];
+
+/* a tap on Pay invoice before the page's script has run (a slow phone's first seconds) is noted here, and the demo
+   does it once it's ready (RemindersDemo, window.__early) */
+const EARLY = `window.__early=null;document.addEventListener("click",function(e){if(window.__hyd)return;var t=e.target;t=t&&t.closest?t.closest("[data-tap]"):null;if(t)window.__early=t.getAttribute("data-tap")},true);`;
+
 export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
   const b = clean((await searchParams).b, "");
-  /* what the link preview says in WhatsApp (the owner's own problem first). There's no share image made for this
-     page yet, so it keeps the home page's. */
+  /* what the link preview says in WhatsApp (the owner's own problem first), with this page's own picture */
   const title = b ? `Still chasing customers to pay you? A demo for ${b}` : "Still chasing customers to pay you? | Flowrate";
-  const description = "One minute: the WhatsApp your customer gets, paying with one tap, and the invoice moving to Paid on your phone.";
+  const description = "One minute: the WhatsApp your customer gets, how they pay straight from it, and the invoice moving to Paid on your phone.";
   return {
     title: { absolute: title },
     description,
     robots: { index: false, follow: false },
     alternates: { canonical: "/try/reminders" },
-    openGraph: { title, description, url: "/try/reminders", siteName: "Flowrate", type: "website", images: OG_IMAGES },
-    twitter: { card: "summary_large_image", title, description, images: OG_IMAGES.map((i) => i.url) },
+    openGraph: { title, description, url: "/try/reminders", siteName: "Flowrate", type: "website", images: OG },
+    twitter: { card: "summary_large_image", title, description, images: OG.map((i) => i.url) },
   };
 }
 
@@ -44,6 +51,7 @@ export default async function TryRemindersPage({ searchParams }: { searchParams:
   return (
     <>
       {!play && <TryHeader />}
+      {!play && <script dangerouslySetInnerHTML={{ __html: EARLY }} />}
       <RemindersDemo b={b} n={n} j={j} play={play} named={named} />
     </>
   );
