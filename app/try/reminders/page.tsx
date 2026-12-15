@@ -10,18 +10,30 @@ import { TryHeader } from "@/components/try/TryHeader";
 
 type SP = Promise<{ [key: string]: string | string[] | undefined }>;
 
-/* plain text only, one line, at most 40 characters (React escapes it when it renders). Whole tags go first, then any
-   stray angle bracket. A longer value is cut at a word break, then loses a word left hanging ("and", "for", "the"...)
-   and any punctuation at the end ("Geyser replacement and new taps in the main bathroom" reads "Geyser replacement and new taps").
-   One long word with no break is cut at 40. */
+/* plain text only, one line, at most 40 characters (React escapes it when it renders). What's inside a script or
+   style tag goes first, then whole tags, then any stray angle bracket. A longer value is cut at a word break, then loses
+   a word left hanging ("and", "for", "the"...) and any punctuation at the end ("Geyser replacement and new taps in the
+   main bathroom" reads "Geyser replacement and new taps"). One long word with no break is cut at 40.
+   name: also drops a surname's first half left at the end ("Pieter van der" reads "Pieter").
+   word: a value with no letter or digit left in it (only "&&&", say) is the fallback. */
 const DANGLING = /(?:\s+(?:and|or|&|with|of|for|to|the|a|an|in|on|at))+$/i;
-function clean(v: string | string[] | undefined, fallback: string) {
+const PARTICLE = /(?:\s+(?:van|der|de|du|von))+$/i;
+function clean(v: string | string[] | undefined, fallback: string, { name = false, word = false } = {}) {
   const raw = (Array.isArray(v) ? v[0] : v) ?? "";
-  const s = raw.replace(/<[^>]*>/g, "").replace(/[\u0000-\u001F\u007F<>]/g, "").replace(/\s+/g, " ").trim();
-  if (s.length <= 40) return s || fallback;
+  const s = raw
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/[\u0000-\u001F\u007F<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const ok = (t: string) => (t && (!word || /[\p{L}\p{N}]/u.test(t)) ? t : fallback);
+  if (s.length <= 40) return ok(s);
   let t = (s[40] === " " ? s.slice(0, 40) : s.slice(0, 40).replace(/\s+\S*$/, "")).trim();
-  for (let i = 0; i < 3; i++) t = t.replace(/[\s,;:.\-–—/&+]+$/, "").replace(DANGLING, "");
-  return t.trim() || fallback;
+  for (let i = 0; i < 3; i++) {
+    t = t.replace(/[\s,;:.\-–—/&+]+$/, "").replace(DANGLING, "");
+    if (name) t = t.replace(PARTICLE, "");
+  }
+  return ok(t.trim());
 }
 
 /* this page's own share picture: the headline over the reminder ("Hi Tanya", the demo's own customer) with its Pay invoice button, no ask */
@@ -50,8 +62,8 @@ export default async function TryRemindersPage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const named = clean(sp.b, "") !== "";
   const b = clean(sp.b, "Your business");
-  const n = clean(sp.n, "Pieter");
-  const j = clean(sp.j, "Call-out and repairs");
+  const n = clean(sp.n, "Tanya", { name: true });
+  const j = clean(sp.j, "Call-out and repairs", { word: true });
   const play = sp.play === "1";
   return (
     <>
