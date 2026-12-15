@@ -33,7 +33,7 @@ function drawIcon(img: HTMLImageElement, closed: boolean) {
   // head-and-shoulders crop, the same framing as the profile picture
   const k = S / 940;
   g.setTransform(k, 0, 0, k, S / 2 - 455 * k, S / 2 - 430 * k);
-  g.drawImage(img, 0, 0);
+  g.drawImage(img, 0, 0, 1002, 1530); // drawn at the artwork's full size, so the small file frames the same
   if (closed) {
     for (const e of [SHUT.l, SHUT.r]) {
       g.fillStyle = "#EDB095";
@@ -90,7 +90,7 @@ export function MascotExtras() {
   useEffect(() => {
     if (reduce) return;
     const img = new window.Image();
-    img.src = "/mascot.png";
+    img.src = "/mascot-112.png";
     let open = "", shut = "", tm: ReturnType<typeof setTimeout> | undefined, asleep: ReturnType<typeof setTimeout> | undefined;
     // our own icon link, kept last in <head> so browsers use it over the static ones
     const link = document.createElement("link");
