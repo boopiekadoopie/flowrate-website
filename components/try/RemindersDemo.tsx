@@ -353,7 +353,7 @@ function PaySheet({ b, n, s, hl, tap, reduce, safe, payRef, doneRef, onPay, onDo
       animate={{ y: 0 }}
       exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { y: "100%", transition: { duration: 0.28, ease: "easeInOut" } }}
       transition={{ duration: 0.38, ease: EASE }}
-      className="[grid-area:1/1] relative z-20 min-w-0 flex flex-col bg-[#F2F2F7]"
+      className="[grid-area:1/1] relative z-20 min-w-0 min-h-0 flex flex-col bg-[#F2F2F7]"
     >
       {/* the in-app browser bar: Done sits 16 px in, with a 44 px target and its ring kept inside the page */}
       <div className="shrink-0 h-14 px-4 grid grid-cols-[1fr_auto_1fr] items-center bg-[#F9F9F9] border-b border-black/[0.07]">
@@ -636,15 +636,16 @@ function Screen({ b, n, s, hl, tap, reduce, safe, fixed, intro, payRef, doneRef,
     transition: { duration: 0.34, ease: EASE },
   } as const;
   return (
-    <div className={`${fixed ? "absolute inset-0" : "relative"} grid`} style={{ fontFamily: SYS }}>
+    /* on the tall phone the one grid row is the screen's height, never its content's (the chat has more in it than fits) */
+    <div className={`${fixed ? "absolute inset-0 grid-rows-[minmax(0,1fr)]" : "relative"} grid`} style={{ fontFamily: SYS }}>
       <AnimatePresence mode="wait" initial={false}>
         {s.owner ? (
-          <motion.div key="owner" {...swap} className="[grid-area:1/1] relative min-w-0">
+          <motion.div key="owner" {...swap} className="[grid-area:1/1] relative min-w-0 min-h-0">
             <OwnerScreen b={b} n={n} s={s} hl={hl} tap={tap} reduce={reduce} fixed={fixed} onRow={() => act("row")} onClose={() => act("close")} onMark={() => act("mark")} />
           </motion.div>
         ) : (
-          <motion.div key="chat" {...swap} className="[grid-area:1/1] relative min-w-0 grid">
-            <div inert={s.sheet} className="[grid-area:1/1] min-w-0">
+          <motion.div key="chat" {...swap} className={`[grid-area:1/1] relative min-w-0 min-h-0 grid ${fixed ? "grid-rows-[minmax(0,1fr)]" : ""}`}>
+            <div inert={s.sheet} className="[grid-area:1/1] min-w-0 min-h-0">
               <ChatScreen b={b} n={n} s={s} hl={hl} tap={tap} reduce={reduce} safe={safe} fixed={fixed} intro={intro} onPayInvoice={() => act("payInvoice")} />
             </div>
             <AnimatePresence>
@@ -765,6 +766,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const C = copy(n, s.banner, s.sheet);
   /* one live region for screen readers (nothing that takes focus is live): the task line, or what a tap just did */
   const [note, setNote] = useState<{ text: string; on: string } | null>(null);
+  const taskLineRef = useRef("");
   const sRef = useRef(s);
   const barRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -821,7 +823,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
         if (!sRef.current.owner || sRef.current.marked) return;
         const owed = (sRef.current.moved ? 0 : AMOUNT) + VANWYK;
         setS((p) => ({ ...p, marked: true }));
-        setNote({ text: `Thandi M. marked paid. Owed to you: ${r(owed)}.`, on: "" });
+        setNote({ text: `Thandi M. marked paid. Owed to you: ${r(owed)}.`, on: taskLineRef.current });
         return;
       }
       if (t === "payInvoice") {
@@ -868,6 +870,10 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
 
   const cur = s.step === 5 ? null : (s.step as K);
   const hl: Target | null = play || !cur || stepDone(cur) || busy ? null : cur === 4 && !s.armed ? null : C[cur].target;
+  /* what the live region says: the task line, or what a tap just did (until the task line changes) */
+  const taskLine = cur ? flat(stepDone(cur) ? C[cur].doneText : C[cur].task) : "";
+  const live = note && note.on === taskLine ? note.text : taskLine;
+  useEffect(() => { taskLineRef.current = taskLine; });
 
   /* Show me: first bring the target to the middle of the screen, then the fingertip lands beside it, presses,
      and the real action runs on the lift */
@@ -1066,9 +1072,6 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const steps: K[] = [1, 2, 3, 4];
   const stepLabel = (k: K) => `Step ${k} of 4: ${C[k].tab}${didStep(k) ? ", done" : ""}`;
   const kBar: K = cur ?? 4;
-  /* what the live region says: the task line, or what a tap just did (until the task line changes) */
-  const taskLine = cur ? flat(stepDone(cur) ? C[cur].doneText : C[cur].task) : "";
-  const live = note && note.on === taskLine ? note.text : taskLine;
   /* on phones Next gets its own full-width row under the task (a big target, and the step name never gets squeezed) */
   const longAction = kBar >= 3 && stepDone(kBar);
 
