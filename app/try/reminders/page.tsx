@@ -10,16 +10,21 @@ import { TryHeader } from "@/components/try/TryHeader";
 
 type SP = Promise<{ [key: string]: string | string[] | undefined }>;
 
-/* plain text only, one line, at most 40 characters, cut at a word break (React escapes it when it renders).
+/* plain text only, one line, at most 40 characters (React escapes it when it renders). Whole tags go first, then any
+   stray angle bracket. A longer value is cut at a word break, then loses a word left hanging ("and", "for", "the"...)
+   and any punctuation at the end ("Geyser replacement and new taps in the main bathroom" reads "Geyser replacement and new taps").
    One long word with no break is cut at 40. */
+const DANGLING = /(?:\s+(?:and|or|&|with|of|for|to|the|a|an|in|on|at))+$/i;
 function clean(v: string | string[] | undefined, fallback: string) {
   const raw = (Array.isArray(v) ? v[0] : v) ?? "";
-  const s = raw.replace(/[\u0000-\u001F\u007F<>]/g, "").replace(/\s+/g, " ").trim();
-  const t = (s.length <= 40 || s[40] === " " ? s.slice(0, 40) : s.slice(0, 40).replace(/\s+\S*$/, "")).trim();
-  return t || fallback;
+  const s = raw.replace(/<[^>]*>/g, "").replace(/[\u0000-\u001F\u007F<>]/g, "").replace(/\s+/g, " ").trim();
+  if (s.length <= 40) return s || fallback;
+  let t = (s[40] === " " ? s.slice(0, 40) : s.slice(0, 40).replace(/\s+\S*$/, "")).trim();
+  for (let i = 0; i < 3; i++) t = t.replace(/[\s,;:.\-–—/&+]+$/, "").replace(DANGLING, "");
+  return t.trim() || fallback;
 }
 
-/* this page's own share picture: the headline over the reminder with its Pay invoice button (no ask, no names) */
+/* this page's own share picture: the headline over the reminder ("Hi Tanya", the demo's own customer) with its Pay invoice button, no ask */
 const OG = [{ url: "/og-try-reminders.jpg", width: 1200, height: 630, alt: "Still chasing customers to pay you? A WhatsApp payment reminder with a Pay invoice button." }];
 
 /* a tap on Pay invoice before the page's script has run (a slow phone's first seconds) is noted here, and the demo
