@@ -459,6 +459,7 @@ const Hairline = ({ show }: { show: boolean }) => (show ? <span aria-hidden clas
 function ListRow({ row, first, last, reduce, onMark, flash = false }: { row: Row; first: boolean; last: boolean; reduce: boolean; onMark?: () => void; flash?: boolean }) {
   return (
     <motion.div
+      data-row={row.id}
       layoutId={reduce ? undefined : `row-${row.id}`}
       layout={reduce ? false : "position"}
       initial={flash && !reduce ? { backgroundColor: "#EAF8E6" } : false}
@@ -983,7 +984,9 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
         /* don't move the page under a thumb that's already aiming: if the step bar and the next thing to tap are
            both on screen, stay put */
         const bar = el.getBoundingClientRect();
-        const target = document.querySelector<HTMLElement>(`[data-tap="${copy("", false, false)[step as K].target}"]`)?.getBoundingClientRect();
+        /* step 4: the invoice is about to move down into Paid, just above Kgosi Builders' row, so check that spot */
+        const sel = step === 4 ? '[data-row="0519"]' : `[data-tap="${copy("", false, false)[step as K].target}"]`;
+        const target = document.querySelector<HTMLElement>(sel)?.getBoundingClientRect();
         if (bar.top >= HEADER && target && target.top >= HEADER && target.bottom <= window.innerHeight) return;
       }
       const y = el.getBoundingClientRect().top + window.scrollY - HEADER - GAP;
