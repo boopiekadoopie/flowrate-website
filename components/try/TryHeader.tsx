@@ -13,7 +13,7 @@ export function TryHeader() {
   return (
     <header className="fixed top-0 inset-x-0 z-50 h-14 bg-paper border-b border-line">
       <div className="max-w-[1072px] h-full mx-auto px-4 sm:px-8 flex items-center justify-between">
-        <Link href="/" aria-label="Flowrate home" className="flex items-center gap-2 min-h-11">
+        <Link href="/" prefetch={false} aria-label="Flowrate home" className="flex items-center gap-2 min-h-11">
           <WinkMascot alt="" priority sizes="32px" intro idle role="nav" className="h-10" />
           <span className="font-display uppercase text-[19px] leading-none tracking-[-0.02em] pt-[3px] bg-[linear-gradient(180deg,#101828,#7D8798)] dark:bg-[linear-gradient(180deg,#FFFFFF,rgba(255,255,255,0.4))] bg-clip-text text-transparent">
             Flowrate

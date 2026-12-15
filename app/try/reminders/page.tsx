@@ -36,7 +36,7 @@ export default async function TryRemindersPage({ searchParams }: { searchParams:
   const named = clean(sp.b, "") !== "";
   const b = clean(sp.b, "Your Business");
   const n = clean(sp.n, "Pieter");
-  const j = clean(sp.j, "Borehole pump repair");
+  const j = clean(sp.j, "Call-out and repairs");
   const play = sp.play === "1";
   return (
     <>

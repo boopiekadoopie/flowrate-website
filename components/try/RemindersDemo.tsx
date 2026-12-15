@@ -1,13 +1,36 @@
 "use client";
 import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useTransform } from "framer-motion";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
-import { Fingertip, HomeBar, StatusBar, SYS } from "@/components/kit/Device";
+import Image from "next/image";
+import { HomeBar, StatusBar, SYS } from "@/components/kit/Device";
 import { useTimers } from "@/components/playground/kit";
 import { WHATSAPP_NUMBER } from "@/lib/site";
 import { useReduceAfterMount } from "@/lib/useReduceAfterMount";
 
-/* the job on the invoice (?j=), so each link fits the prospect's trade */
-const JobCtx = createContext("Borehole pump repair");
+/* the job on the invoice (?j=), so each link fits the prospect's trade; a neutral line when it's missing */
+const JobCtx = createContext("Call-out and repairs");
+
+/* the dates follow the visitor's today: a reminder on the same weekday three weeks running (two weeks ago, last week,
+   today), the invoice due the day before the first one, and the next reminder a week from today */
+type Dates = { due: string; wk2: string; wk1: string; next: string };
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const plus = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const day = (d: Date) => `${d.getDate()} ${MO[d.getMonth()]}`;
+const wday = (d: Date) => `${WD[d.getDay()]} ${day(d)}`;
+const LATE = 15; // days late today (the invoice in the demo)
+function datesFor(key: string): Dates {
+  if (!key) return { due: "", wk2: "2 weeks ago", wk1: "Last week", next: "Next week" }; // only before hydration
+  const [y, m, d] = key.split("-").map(Number);
+  const t = new Date(y, m, d);
+  return { due: day(plus(t, -LATE)), wk2: wday(plus(t, -14)), wk1: wday(plus(t, -7)), next: wday(plus(t, 7)) };
+}
+const todayKey = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
+const noSub = () => () => {};
+const DatesCtx = createContext<Dates>(datesFor(""));
 
 /* No price on the page (Andrew, 14 Dec). Set to true to show the set-up price on the closing card. */
 const SHOW_PRICE = false;
@@ -32,17 +55,18 @@ const HEADER = 56; // the /try header
 const GAP = 16; // how far under the header a block lands when the page scrolls to it
 
 const AMOUNT = 6200;
-const OTHERS = 1850 + 12400; // the two invoices still waiting: owed goes 20,450 -> 14,250
+const THANDI = 1850;
+const VANWYK = 12400; // owed: 20,450 -> 14,250 when the invoice is paid, -> 12,400 when Thandi is marked paid
 
 type Step = 1 | 2 | 3 | 4 | 5;
 type K = 1 | 2 | 3 | 4;
 type Msg = "reminder" | "receipt";
 /* banner: "Now you're the owner" in the step text; armed: the row is ready to tap (a beat after it lands); opened: the detail was seen */
-type S = { step: Step; msgs: Msg[]; sheet: boolean; paid: boolean; owner: boolean; moved: boolean; armed: boolean; banner: boolean; detail: boolean; opened: boolean };
+type S = { step: Step; msgs: Msg[]; sheet: boolean; paid: boolean; owner: boolean; moved: boolean; armed: boolean; banner: boolean; detail: boolean; opened: boolean; marked: boolean };
 type Target = "payInvoice" | "pay" | "done" | "row";
 type TapState = { k: Target; down: boolean } | null;
 
-const START: S = { step: 1, msgs: [], sheet: false, paid: false, owner: false, moved: false, armed: false, banner: false, detail: false, opened: false };
+const START: S = { step: 1, msgs: [], sheet: false, paid: false, owner: false, moved: false, armed: false, banner: false, detail: false, opened: false, marked: false };
 /* where each chapter starts when you jump to it (or swipe back to it) */
 const AT: Record<Step, S> = {
   1: { ...START, msgs: ["reminder"] },
@@ -52,48 +76,42 @@ const AT: Record<Step, S> = {
   5: { ...START, step: 5, msgs: ["reminder", "receipt"], paid: true, owner: true, moved: true, armed: true, detail: true, opened: true },
 };
 
-type Copy = { tab: string; title: string; story: string; task: string; doneText: string; why: string; target: Target };
+type Copy = { tab: string; task: string; doneText: string; why: string; target: Target };
 /* keeps the last two words of a line together, so no line ends on one lonely word */
 const nb = (t: string) => t.replace(/ (\S+)$/, "\u00a0$1");
-const glue = (c: Copy): Copy => ({ ...c, story: nb(c.story), task: nb(c.task), doneText: nb(c.doneText), why: nb(c.why) });
-const copy = (b: string, n: string, banner: boolean): Record<K, Copy> => {
+const glue = (c: Copy): Copy => ({ ...c, task: nb(c.task), doneText: nb(c.doneText), why: nb(c.why) });
+/* a "\n" in a line is a break on wide screens and a space on phones */
+const flat = (t: string) => t.replace(/\n/g, " ");
+const copy = (n: string, banner: boolean, sheet: boolean): Record<K, Copy> => {
   const C: Record<K, Copy> = {
-  1: {
-    tab: "Reminder",
-    title: "Your customer gets a reminder",
-    story: `When an invoice is late, this lands on your customer's WhatsApp. It comes from ${b}, with the amount and a button to pay.`,
-    task: "This went out by itself. Tap Pay invoice, as your customer would.",
-    doneText: "The checkout opened.",
-    why: "Nobody has to remember to chase. It goes out by itself, every week, until the invoice is paid.",
-    target: "payInvoice",
-  },
-  2: {
-    tab: "Payment",
-    title: "One tap to pay",
-    story: "The button opens a checkout for this one invoice, and the money goes straight to your account.",
-    task: "Tap Pay R6,200.",
-    doneText: "Paid, without hunting for bank details. Tap Done to see the thank-you.",
-    why: "Your customer doesn't have to look for your bank details or ask how much they owe.",
-    target: "pay",
-  },
-  3: {
-    tab: "Thank-you",
-    title: "Back to the chat",
-    story: "Tap Done: the thank-you is already waiting in the chat.",
-    task: "Paid, without hunting for bank details. Tap Done to see the thank-you.",
-    doneText: "The thank-you went out by itself. Nobody had to phone to check.",
-    why: "Your customer knows the money went through, without having to ask.",
-    target: "done",
-  },
-  4: {
-    tab: "Your invoices",
-    title: "Paid shows up on your phone",
-    story: `On your phone, ${n}'s invoice moves to Paid and the reminders stop.`,
-    task: banner ? "Now you're the owner. This is your phone." : `Tap ${n}'s invoice to see what happened.`,
-    doneText: "Paid, thanked, reminders stopped. Nobody had to chase.",
-    why: "No checking the bank and crossing names off a list. When they pay with the button, the reminders stop by themselves.",
-    target: "row",
-  },
+    1: {
+      tab: "Reminder",
+      task: "This went out by itself. Tap Pay invoice, as your customer would.",
+      doneText: "The checkout opened.",
+      why: "Nobody has to remember to chase. It goes out every week until the invoice is paid.",
+      target: "payInvoice",
+    },
+    2: {
+      tab: "Payment",
+      task: "Tap Pay R6,200.",
+      doneText: "Paid, without hunting for bank details. Tap Done to see the thank-you.",
+      why: "Your customer doesn't have to look for your bank details or ask how much they owe.",
+      target: "pay",
+    },
+    3: {
+      tab: "Thank-you",
+      task: "Tap Done to see the thank-you.",
+      doneText: "The thank-you went out by itself, straight after they paid.",
+      why: sheet ? "Paid on the spot, while the reminder was still on their screen." : "Your customer knows the money went through, without having to ask.",
+      target: "done",
+    },
+    4: {
+      tab: "Your invoices",
+      task: banner ? "Now you're the owner. This is your phone." : `Tap ${n}'s invoice to see what happened.`,
+      doneText: "Paid, thanked, reminders stopped.\nNobody had to chase.",
+      why: "When they pay with the button, it moves to Paid and the reminders stop by themselves. Paid another way? One tap on Mark paid.",
+      target: "row",
+    },
   };
   return { 1: glue(C[1]), 2: glue(C[2]), 3: glue(C[3]), 4: glue(C[4]) };
 };
@@ -149,13 +167,22 @@ const Battery = () => (
 );
 
 /* ------------------------------------------------------------------ the tap target: one 2 px ink ring + fingertip */
-/* where the fingertip lands on each target: beside the label, never on it */
-const FINGER: Record<Target, { left: string; top: string }> = {
-  payInvoice: { left: "78%", top: "64%" },
-  pay: { left: "80%", top: "66%" },
-  done: { left: "88%", top: "82%" },
-  row: { left: "66%", top: "62%" },
-};
+/* the Show me fingertip: 40 px, a light ink fill with a white edge, landing on the centre of the target */
+function Tip({ show, down }: { show: boolean; down: boolean }) {
+  return (
+    <motion.span
+      aria-hidden
+      initial={false}
+      animate={show ? { opacity: 1, scale: down ? 0.84 : 1, y: 0 } : { opacity: 0, scale: 1.15, y: 10 }}
+      transition={{ type: "spring", stiffness: 520, damping: 32 }}
+      className="pointer-events-none absolute z-40 w-10 h-10 -ml-5 -mt-5 rounded-full bg-[rgba(16,24,40,0.18)] border-2 border-white/90 shadow-[0_6px_16px_rgba(16,24,40,0.28)]"
+    >
+      {down && (
+        <motion.span initial={{ scale: 0.6, opacity: 0.7 }} animate={{ scale: 2.2, opacity: 0 }} transition={{ duration: 0.6, ease: EASE }} className="absolute inset-0 rounded-full border-2 border-white/80" />
+      )}
+    </motion.span>
+  );
+}
 /* the ring is its own layer over the target, so nothing next to it can paint over it */
 const Ring = ({ on, className }: { on: boolean; className: string }) => (
   <span aria-hidden className={`pointer-events-none absolute z-10 border-2 transition-colors duration-300 ${className} ${on ? "border-[#101828]" : "border-transparent"}`} />
@@ -164,17 +191,17 @@ const Ring = ({ on, className }: { on: boolean; className: string }) => (
 function Finger({ id, tap }: { id: Target; tap: TapState }) {
   const on = tap?.k === id;
   return (
-    <span className="pointer-events-none absolute z-20 w-0 h-0" style={FINGER[id]}>
-      <Fingertip show={on} down={!!tap?.down && on} />
+    <span className="pointer-events-none absolute z-20 w-0 h-0 left-1/2 top-1/2">
+      <Tip show={on} down={!!tap?.down && on} />
     </span>
   );
 }
 
-function Tap({ id, hl, tap, children, className = "", ring }: { id: Target; hl: Target | null; tap: TapState; children: ReactNode; className?: string; ring: string }) {
+function Tap({ id, hl, tap, children, className = "", ring }: { id: Target; hl: Target | null; tap: TapState; children: ReactNode; className?: string; ring?: string }) {
   return (
     <div data-tap={id} className={`relative ${className}`}>
       {children}
-      <Ring on={hl === id} className={ring} />
+      {ring && <Ring on={hl === id} className={ring} />}
       <Finger id={id} tap={tap} />
     </div>
   );
@@ -206,14 +233,30 @@ function Bubble({ children, time, reduce, delay = 0, tail = false, footer }: { c
   );
 }
 
-function ChatScreen({ b, n, s, hl, tap, reduce, safe, intro, onPayInvoice }: { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; safe: boolean; intro: boolean; onPayInvoice: () => void }) {
-  /* the messages scroll inside the chat, newest at the bottom, with the date chip pinned at the top */
+/* the date chip WhatsApp puts over each day's messages */
+const DayChip = ({ children, sticky = false }: { children: ReactNode; sticky?: boolean }) => (
+  <span className={`${sticky ? "sticky top-2 z-10" : ""} self-center h-[22px] inline-flex items-center rounded-[7px] bg-white px-2.5 text-[11.5px] font-medium text-[#54656F] shadow-[0_1px_0.5px_rgba(11,20,26,0.1)]`}>{children}</span>
+);
+/* the reminder's button, attached to the bubble: a 1 px divider on top, the bubble's radius only at the bottom */
+const PAY_BTN = "relative w-full h-11 border-t border-[#E9EDEF] flex items-center justify-center gap-1.5 text-[14.5px] font-medium text-[#027EB5] rounded-b-[10px]";
+
+function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice }: { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; safe: boolean; fixed: boolean; intro: boolean; onPayInvoice: () => void }) {
+  const dates = useContext(DatesCtx);
+  /* phones: the messages scroll inside the chat, newest at the bottom, with the date chip pinned at the top.
+     The tall phone: the earlier weeks' reminders sit above today's, the oldest cut off under the chat header. */
   const scroller = useRef<HTMLDivElement>(null);
   const count = s.msgs.length;
   useEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [count]);
+    if (el && !fixed) el.scrollTop = el.scrollHeight;
+  }, [count, fixed]);
+  const text = (
+    <>
+      Hi {n}, a friendly reminder from {b}: invoice 0527 for R6,200 is still unpaid. Pay securely with the button below. Already paid? Please ignore{"\u00a0"}this.
+    </>
+  );
+  /* the inner ring sits inside the button (3 px in), so it never pokes past the bubble */
+  const ringOn = hl === "payInvoice";
   return (
     <div className="h-full flex flex-col">
       <div className="shrink-0 flex items-center gap-2.5 px-3 h-[44px] bg-[#F6F6F6] border-b border-black/[0.07]">
@@ -225,9 +268,19 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, intro, onPayInvoice }: { b
         </span>
       </div>
 
-      <div ref={scroller} className="flex-1 min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:none] bg-[#EFEAE2]">
-        <div className="min-h-full flex flex-col justify-end gap-1.5 px-2.5 pt-1 pb-2.5">
-          <span className="sticky top-2 z-10 self-center h-[22px] inline-flex items-center rounded-[7px] bg-white px-2.5 text-[11.5px] font-medium text-[#54656F] shadow-[0_1px_0.5px_rgba(11,20,26,0.1)]">Today</span>
+      <div ref={scroller} className={`flex-1 min-h-0 bg-[#EFEAE2] ${fixed ? "overflow-hidden flex flex-col justify-end" : "overflow-y-auto overscroll-contain [scrollbar-width:none]"}`}>
+        <div className={`${fixed ? "shrink-0" : "min-h-full"} flex flex-col justify-end gap-1.5 px-2.5 pt-1 pb-2.5`}>
+          {fixed && (
+            <div aria-hidden className="flex flex-col gap-1.5">
+              {[dates.wk2, dates.wk1].map((d) => (
+                <div key={d} className="flex flex-col gap-1.5 pt-1">
+                  <DayChip>{d}</DayChip>
+                  <Bubble time="09:00" reduce tail footer={<div className={PAY_BTN}><Ext />Pay invoice</div>}>{text}</Bubble>
+                </div>
+              ))}
+            </div>
+          )}
+          <DayChip sticky={!fixed}>Today</DayChip>
           {s.msgs.includes("reminder") && (
             <Bubble
               time="09:00"
@@ -235,11 +288,11 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, intro, onPayInvoice }: { b
               delay={intro ? 0.7 : 0}
               tail
               footer={
-                <Tap id="payInvoice" hl={hl} tap={tap} ring="-inset-[3px] rounded-t-[4px] rounded-b-[13px]">
+                <Tap id="payInvoice" hl={hl} tap={tap}>
                   <button
                     type="button"
                     onClick={onPayInvoice}
-                    className="w-full h-11 border-t border-black/[0.08] flex items-center justify-center gap-1.5 text-[14.5px] font-medium text-[#027EB5] cursor-pointer rounded-b-[10px] hover:bg-black/[0.02]"
+                    className={`${PAY_BTN} cursor-pointer after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[4px_4px_9px_9px] after:border-2 after:transition-colors after:duration-300 after:content-[''] ${ringOn ? "after:border-[#101828]" : "after:border-transparent"}`}
                   >
                     <Ext />
                     Pay invoice
@@ -247,7 +300,7 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, intro, onPayInvoice }: { b
                 </Tap>
               }
             >
-              Hi {n}, a friendly reminder from {b}: invoice 0527 for R6,200 is still unpaid. Pay securely with the button below. Already paid? Please ignore{"\u00a0"}this.
+              {text}
             </Bubble>
           )}
           {s.msgs.includes("receipt") && (
@@ -290,6 +343,7 @@ const Grabber = () => <span aria-hidden className="block w-9 h-[5px] rounded-ful
 /* ------------------------------------------------------------------ the checkout: WhatsApp opens the link in its in-app browser */
 function PaySheet({ b, n, s, hl, tap, reduce, safe, payRef, doneRef, onPay, onDone }: { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; safe: boolean; payRef: RefObject<HTMLButtonElement | null>; doneRef: RefObject<HTMLButtonElement | null>; onPay: () => void; onDone: () => void }) {
   const job = useContext(JobCtx);
+  const dates = useContext(DatesCtx);
   const row = "flex justify-between gap-3 py-2 border-t border-[#E4E4E8]";
   return (
     <motion.div
@@ -315,7 +369,7 @@ function PaySheet({ b, n, s, hl, tap, reduce, safe, payRef, doneRef, onPay, onDo
         <span />
       </div>
 
-      <div className={`flex-1 min-h-0 overflow-y-auto px-3 pt-3 ${safe ? "pb-[34px]" : "pb-3"}`}>
+      <div className="flex-1 min-h-0 overflow-y-auto px-3 pt-3 pb-3">
         <div className="rounded-[14px] bg-white px-4 pt-3.5 pb-4">
           <p className="text-[15px] font-bold text-[#101828] leading-snug [overflow-wrap:anywhere]">{b}</p>
           <p className="text-[13px] text-[#475467] mt-0.5 [overflow-wrap:anywhere]">Invoice 0527 for {n}</p>
@@ -323,7 +377,7 @@ function PaySheet({ b, n, s, hl, tap, reduce, safe, payRef, doneRef, onPay, onDo
           <p className="mt-1.5 text-[13px] text-[#475467]">{s.paid ? "Paid in full" : "Amount due"}</p>
           <div className="mt-3 text-[13.5px] leading-5">
             <div className={row}><span className="text-[#475467]">For</span><span className="text-[#101828] font-medium text-right [overflow-wrap:anywhere]">{job}</span></div>
-            <div className={row}><span className="text-[#475467]">Due</span><span className="text-[#101828] font-medium">29 Nov</span></div>
+            <div className={row}><span className="text-[#475467]">Due</span><span className="text-[#101828] font-medium">{dates.due}</span></div>
             <div className={row}><span className="text-[#475467]">Pay with</span><span className="text-[#101828] font-medium">Card</span></div>
           </div>
           <Tap id="pay" hl={hl} tap={tap} className="mt-2" ring="-inset-[3px] rounded-[15px]">
@@ -332,7 +386,7 @@ function PaySheet({ b, n, s, hl, tap, reduce, safe, payRef, doneRef, onPay, onDo
               type="button"
               onClick={onPay}
               disabled={s.paid}
-              className={`w-full h-[50px] rounded-[12px] font-bold text-[16px] flex items-center justify-center gap-2 transition-colors duration-300 ${s.paid ? "bg-[#EAF8E6] text-[#1D6B2B] cursor-default" : "bg-[#101828] text-white cursor-pointer hover:bg-black"}`}
+              className={`w-full h-[50px] rounded-[12px] font-bold text-[16px] flex items-center justify-center gap-2 transition-colors duration-300 ${s.paid ? "bg-[#EAF8E6] text-[#1D6B2B] cursor-default" : "bg-[#101828] text-white cursor-pointer"}`}
             >
               <AnimatePresence mode="wait" initial={false}>
                 {s.paid ? (
@@ -352,42 +406,49 @@ function PaySheet({ b, n, s, hl, tap, reduce, safe, payRef, doneRef, onPay, onDo
           </Tap>
         </div>
       </div>
+      {/* the hosted checkout's own footer, 24 px above the home bar (no provider named) */}
+      {safe && <p className="shrink-0 pt-2 pb-[34px] text-center text-[12px] leading-4 text-[#101828]/48">Terms · Privacy</p>}
     </motion.div>
   );
 }
 
 /* ------------------------------------------------------------------ your phone: the owner's invoices */
-function Owed({ moved, reduce }: { moved: boolean; reduce: boolean }) {
-  const mv = useMotionValue(moved ? OTHERS : OTHERS + AMOUNT);
+function Owed({ value, reduce }: { value: number; reduce: boolean }) {
+  const mv = useMotionValue(value);
   const text = useTransform(mv, r);
   useEffect(() => {
-    const to = moved ? OTHERS : OTHERS + AMOUNT;
-    if (reduce) { mv.set(to); return; }
-    const c = animate(mv, to, { duration: 0.5, ease: EASE });
+    if (reduce) { mv.set(value); return; }
+    const c = animate(mv, value, { duration: 0.5, ease: EASE });
     return () => c.stop();
-  }, [moved, reduce, mv]);
+  }, [value, reduce, mv]);
   return <motion.span className="tabular-nums">{text}</motion.span>;
 }
 
-type Row = { id: string; who: string; amount: number; sub: string; paid: boolean; mark?: boolean };
+type Row = { id: string; who: string; amount: number; sub: string; paid: boolean; chip?: string; mark?: boolean };
 
-const PaidChip = () => (
-  <span className="mt-0.5 inline-flex items-center h-4 px-1.5 rounded-[5px] bg-[#EAF8E6] text-[#1D6B2B] text-[10.5px] leading-4 font-bold whitespace-nowrap">Paid</span>
+const PaidChip = ({ label = "Paid" }: { label?: string }) => (
+  <span className="mt-0.5 inline-flex items-center h-4 px-1.5 rounded-[5px] bg-[#EAF8E6] text-[#1D6B2B] text-[10.5px] leading-4 font-bold whitespace-nowrap">{label}</span>
 );
-/* the owner's own button for cash and EFT payments (the closing card points to it); here it is only shown */
-const MarkPaid = () => <span className="mt-0.5 block text-[12px] leading-4 font-semibold text-[#0064D2] whitespace-nowrap">Mark paid</span>;
 
-/* one row in a grouped list: white, hairline between rows, the group's corners on its first and last row */
-function RowBody({ row }: { row: Row }) {
+/* one row in a grouped list: white, hairline between rows, the group's corners on its first and last row.
+   The amount column is as tall as the name column and starts at its top, so every amount lines up with its name. */
+function RowBody({ row, onMark }: { row: Row; onMark?: () => void }) {
   return (
     <>
       <span className="min-w-0 flex-1">
         <span className="block text-[14.5px] leading-[20px] font-semibold text-[#101828] truncate">{row.who}</span>
         <span className="block text-[12px] leading-[16px] text-[#475467] truncate mt-0.5">{row.sub}</span>
       </span>
-      <span className="shrink-0 text-right">
+      <span className="shrink-0 min-h-[38px] flex flex-col items-end text-right">
         <span className="block text-[14.5px] leading-[20px] font-bold text-[#101828] tabular-nums">{r(row.amount)}</span>
-        {row.paid ? <PaidChip /> : row.mark ? <MarkPaid /> : null}
+        {row.paid ? (
+          <PaidChip label={row.chip} />
+        ) : row.mark && onMark ? (
+          /* the owner's own button for cash and bank transfers: a 44 px target around the words */
+          <button type="button" onClick={onMark} aria-label={`Mark ${row.who} paid`} className="relative mt-0.5 block text-[12px] leading-4 font-semibold text-[#0064D2] whitespace-nowrap cursor-pointer before:absolute before:-inset-x-3 before:-inset-y-[14px] before:content-['']">
+            Mark paid
+          </button>
+        ) : null}
       </span>
     </>
   );
@@ -395,11 +456,18 @@ function RowBody({ row }: { row: Row }) {
 const corners = (first: boolean, last: boolean) => `${first ? "rounded-t-[12px]" : ""} ${last ? "rounded-b-[12px]" : ""}`;
 const Hairline = ({ show }: { show: boolean }) => (show ? <span aria-hidden className="absolute top-0 left-3.5 right-0 h-px bg-[#E4E4E8]" /> : null);
 
-function ListRow({ row, first, last, reduce }: { row: Row; first: boolean; last: boolean; reduce: boolean }) {
+function ListRow({ row, first, last, reduce, onMark, flash = false }: { row: Row; first: boolean; last: boolean; reduce: boolean; onMark?: () => void; flash?: boolean }) {
   return (
-    <motion.div layout={reduce ? false : "position"} transition={{ duration: 0.38, ease: EASE }} className={`relative mx-3 h-[56px] bg-white px-3.5 flex items-center gap-3 ${corners(first, last)}`}>
+    <motion.div
+      layoutId={reduce ? undefined : `row-${row.id}`}
+      layout={reduce ? false : "position"}
+      initial={flash && !reduce ? { backgroundColor: "#EAF8E6" } : false}
+      animate={{ backgroundColor: "#FFFFFF" }}
+      transition={{ duration: 0.38, ease: EASE, backgroundColor: { duration: 1.4, delay: 0.5, ease: "easeOut" } }}
+      className={`relative ${row.mark ? "z-[2]" : ""} mx-3 h-[56px] bg-white px-3.5 flex items-center gap-3 ${corners(first, last)}`}
+    >
       <Hairline show={!first} />
-      <RowBody row={row} />
+      <RowBody row={row} onMark={onMark} />
     </motion.div>
   );
 }
@@ -410,16 +478,20 @@ const SectionHead = ({ children, reduce }: { children: ReactNode; reduce: boolea
   </motion.p>
 );
 
-function OwnerScreen({ b, n, s, hl, tap, reduce, safe, fixed, onRow, onClose }: { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; safe: boolean; fixed: boolean; onRow: () => void; onClose: () => void }) {
+function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }: { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; fixed: boolean; onRow: () => void; onClose: () => void; onMark: () => void }) {
   const job = useContext(JobCtx);
+  const dates = useContext(DatesCtx);
   const mine: Row = s.moved
     ? { id: "0527", who: n, amount: AMOUNT, sub: reduce ? "Moved to Paid" : "Reminders stopped", paid: true }
-    : { id: "0527", who: n, amount: AMOUNT, sub: "Invoice 0527 · 15 days late", paid: false };
-  const waiting: Row[] = [
-    { id: "0531", who: "Thandi M.", amount: 1850, sub: "Invoice 0531 · 12 days late", paid: false, mark: true },
-    { id: "0524", who: "Van Wyk Farms", amount: 12400, sub: "Invoice 0524 · 23 days late", paid: false },
-  ];
+    : { id: "0527", who: n, amount: AMOUNT, sub: `Invoice 0527 · ${LATE} days late`, paid: false };
+  /* Thandi paid cash: one tap on Mark paid moves her to Paid and takes her off the next reminders */
+  const thandi: Row = s.marked
+    ? { id: "0531", who: "Thandi M.", amount: THANDI, sub: "Reminders stopped", paid: true, chip: "Marked paid" }
+    : { id: "0531", who: "Thandi M.", amount: THANDI, sub: "Invoice 0531 · 12 days late", paid: false, mark: true };
+  const vanWyk: Row = { id: "0524", who: "Van Wyk Farms", amount: VANWYK, sub: "Invoice 0524 · 23 days late", paid: false };
   const before: Row = { id: "0519", who: "Kgosi Builders", amount: 3600, sub: "Reminders stopped", paid: true };
+  const waiting = s.marked ? [vanWyk] : [thandi, vanWyk];
+  const owed = (s.moved ? 0 : AMOUNT) + (s.marked ? 0 : THANDI) + VANWYK;
   const headRef = useRef<HTMLSpanElement>(null);
   const rowBtnRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -447,7 +519,7 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, safe, fixed, onRow, onClose }: 
       className={`relative z-[1] mx-3 bg-white ${corners(first, last)}`}
     >
       <Hairline show={!first} />
-      <button ref={rowBtnRef} type="button" onClick={onRow} disabled={!s.moved} className="w-full h-[56px] px-3.5 flex items-center gap-3 text-left cursor-pointer disabled:cursor-default">
+      <button ref={rowBtnRef} type="button" onClick={() => { if (s.moved) onRow(); }} aria-disabled={!s.moved || undefined} className="w-full h-[56px] px-3.5 flex items-center gap-3 text-left cursor-pointer aria-disabled:cursor-default">
         <RowBody row={mine} />
       </button>
       {/* drawn inside the row, so the row under it can't cover it and it never sticks out of the list */}
@@ -456,10 +528,10 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, safe, fixed, onRow, onClose }: 
     </motion.div>
   );
 
-  /* the timeline: Mondays at 09:00 since the invoice fell due (29 Nov), then today's payment */
+  /* the timeline: the same weekday at 09:00 since the invoice fell due, then today's payment */
   const timeline = [
-    ["Mon 30 Nov, 09:00", "Reminder sent", "said"],
-    ["Mon 7 Dec, 09:00", "Reminder sent", "said"],
+    [`${dates.wk2}, 09:00`, "Reminder sent", "said"],
+    [`${dates.wk1}, 09:00`, "Reminder sent", "said"],
     ["Today, 09:00", "Reminder sent", "said"],
     ["Today, 09:04", `${n} paid with the button`, "paid"],
     ["Today, 09:04", "Thank-you sent", "said"],
@@ -475,24 +547,25 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, safe, fixed, onRow, onClose }: 
           </div>
           <div className="h-[56px] px-4 flex items-center justify-between gap-3 border-b border-[#E4E4E8]">
             <span className="text-[13px] text-[#475467]">Owed to you</span>
-            <span className="text-[24px] font-extrabold tracking-[-0.02em] leading-none"><Owed moved={s.moved} reduce={reduce} /></span>
+            <span className="text-[24px] font-extrabold tracking-[-0.02em] leading-none"><Owed value={owed} reduce={reduce} /></span>
           </div>
         </div>
         <LayoutGroup>
           <div className="flex-1 min-h-0 overflow-hidden pb-3">
             <SectionHead reduce={reduce}>Still to pay</SectionHead>
             {!s.moved && mineRow(true, false)}
-            {waiting.map((w, i) => <ListRow key={w.id} row={w} first={s.moved && i === 0} last={i === waiting.length - 1} reduce={reduce} />)}
+            {waiting.map((w, i) => <ListRow key={w.id} row={w} first={s.moved && i === 0} last={i === waiting.length - 1} reduce={reduce} onMark={onMark} />)}
             <SectionHead reduce={reduce}>Paid</SectionHead>
             {s.moved && mineRow(true, false)}
-            <ListRow row={before} first={!s.moved} last reduce={reduce} />
+            {s.marked && <ListRow key="0531" row={thandi} first={!s.moved} last={false} reduce={reduce} flash />}
+            <ListRow row={before} first={!s.moved && !s.marked} last reduce={reduce} />
             {/* the system keeps going for everyone who hasn't paid */}
             <SectionHead reduce={reduce}>Next reminders</SectionHead>
             <div className="relative mx-3 h-[56px] bg-white rounded-[12px] px-3.5 flex items-center gap-3">
               <span aria-hidden className="shrink-0 text-[#667085]"><Said /></span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[14.5px] leading-[20px] font-semibold text-[#101828]">Friday, 09:00</span>
-                <span className="block text-[12px] leading-[16px] text-[#475467] truncate mt-0.5">Thandi M., Van Wyk Farms</span>
+                <span className="block text-[14.5px] leading-[20px] font-semibold text-[#101828]">{dates.next}, 09:00</span>
+                <span className="block text-[12px] leading-[16px] text-[#475467] truncate mt-0.5">{s.marked ? "Van Wyk Farms" : "Thandi M., Van Wyk Farms"}</span>
               </span>
             </div>
           </div>
@@ -515,7 +588,7 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, safe, fixed, onRow, onClose }: 
             <button type="button" onClick={onClose} aria-label="Close" className="relative shrink-0 mx-auto h-[22px] w-20 flex items-center justify-center cursor-pointer before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-['']">
               <Grabber />
             </button>
-            <div className={`flex-1 min-h-0 overflow-y-auto px-4 pt-1.5 ${safe ? "pb-[34px]" : "pb-4"}`}>
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-1.5 pb-[34px]">
               <div className="flex items-start justify-between gap-3">
                 <span className="min-w-0">
                   <span ref={headRef} tabIndex={-1} className="block text-[16px] font-bold truncate outline-none">{n}</span>
@@ -554,7 +627,7 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, safe, fixed, onRow, onClose }: 
 
 /* ------------------------------------------------------------------ the screen: customer's chat or your phone */
 /* fixed: the screen fills a set height (the tall phone). Otherwise it is as tall as what's on it (the phone layout). */
-type ScreenProps = { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; safe: boolean; fixed: boolean; intro: boolean; payRef: RefObject<HTMLButtonElement | null>; doneRef: RefObject<HTMLButtonElement | null>; act: (t: Target | "close") => void };
+type ScreenProps = { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; safe: boolean; fixed: boolean; intro: boolean; payRef: RefObject<HTMLButtonElement | null>; doneRef: RefObject<HTMLButtonElement | null>; act: (t: Target | "close" | "mark") => void };
 function Screen({ b, n, s, hl, tap, reduce, safe, fixed, intro, payRef, doneRef, act }: ScreenProps) {
   const swap = {
     initial: reduce ? false : { opacity: 0, y: 14 },
@@ -567,12 +640,12 @@ function Screen({ b, n, s, hl, tap, reduce, safe, fixed, intro, payRef, doneRef,
       <AnimatePresence mode="wait" initial={false}>
         {s.owner ? (
           <motion.div key="owner" {...swap} className="[grid-area:1/1] relative min-w-0">
-            <OwnerScreen b={b} n={n} s={s} hl={hl} tap={tap} reduce={reduce} safe={safe} fixed={fixed} onRow={() => act("row")} onClose={() => act("close")} />
+            <OwnerScreen b={b} n={n} s={s} hl={hl} tap={tap} reduce={reduce} fixed={fixed} onRow={() => act("row")} onClose={() => act("close")} onMark={() => act("mark")} />
           </motion.div>
         ) : (
           <motion.div key="chat" {...swap} className="[grid-area:1/1] relative min-w-0 grid">
             <div inert={s.sheet} className="[grid-area:1/1] min-w-0">
-              <ChatScreen b={b} n={n} s={s} hl={hl} tap={tap} reduce={reduce} safe={safe} intro={intro} onPayInvoice={() => act("payInvoice")} />
+              <ChatScreen b={b} n={n} s={s} hl={hl} tap={tap} reduce={reduce} safe={safe} fixed={fixed} intro={intro} onPayInvoice={() => act("payInvoice")} />
             </div>
             <AnimatePresence>
               {s.sheet && <PaySheet key="sheet" b={b} n={n} s={s} hl={hl} tap={tap} reduce={reduce} safe={safe} payRef={payRef} doneRef={doneRef} onPay={() => act("pay")} onDone={() => act("done")} />}
@@ -688,7 +761,10 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const [intro, setIntro] = useState(!play); // the reminder lands a moment after the page opens
   const { later, clear } = useTimers();
   const wide = useWide();
-  const C = copy(b, n, s.banner);
+  const dates = datesFor(useSyncExternalStore(noSub, todayKey, () => ""));
+  const C = copy(n, s.banner, s.sheet);
+  /* one live region for screen readers (nothing that takes focus is live): the task line, or what a tap just did */
+  const [note, setNote] = useState<{ text: string; on: string } | null>(null);
   const sRef = useRef(s);
   const barRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -739,8 +815,15 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   /* every tap shows its result first ("Done"), then the next step slides in. The pauses stay with reduced motion. */
   const replaceNext = useRef(false);
   const act = useCallback(
-    (t: Target | "close") => {
+    (t: Target | "close" | "mark") => {
       if (play) return;
+      if (t === "mark") {
+        if (!sRef.current.owner || sRef.current.marked) return;
+        const owed = (sRef.current.moved ? 0 : AMOUNT) + VANWYK;
+        setS((p) => ({ ...p, marked: true }));
+        setNote({ text: `Thandi M. marked paid. Owed to you: ${r(owed)}.`, on: "" });
+        return;
+      }
       if (t === "payInvoice") {
         setS((p) => (!p.sheet && !p.owner && p.msgs.includes("reminder") ? { ...p, sheet: true } : p));
         setDid((d) => d | 2);
@@ -885,13 +968,21 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
       if (s.step === 5 || s.step === 1) window.scrollTo({ top: 0, behavior });
       return;
     }
+    const step = s.step;
     const t = setTimeout(() => {
-      if (s.step === 1) { window.scrollTo({ top: 0, behavior }); return; }
-      const el = s.step === 5 ? endRef.current : barRef.current;
+      if (step === 1) { window.scrollTo({ top: 0, behavior }); return; }
+      const el = step === 5 ? endRef.current : barRef.current;
       if (!el) return;
+      if (step !== 5) {
+        /* don't move the page under a thumb that's already aiming: if the step bar and the next thing to tap are
+           both on screen, stay put */
+        const bar = el.getBoundingClientRect();
+        const target = document.querySelector<HTMLElement>(`[data-tap="${copy("", false, false)[step as K].target}"]`)?.getBoundingClientRect();
+        if (bar.top >= HEADER && target && target.top >= HEADER && target.bottom <= window.innerHeight) return;
+      }
       const y = el.getBoundingClientRect().top + window.scrollY - HEADER - GAP;
       window.scrollTo({ top: Math.max(0, y), behavior });
-    }, s.step === 5 ? 320 : 0);
+    }, step === 5 ? 320 : step === 4 ? 650 : 0);
     return () => clearTimeout(t);
   }, [s.step, play, wide, reduce]);
 
@@ -958,7 +1049,9 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
           </div>
           <div style={{ zoom: fit }}>
             <JobCtx.Provider value={j}>
-              <Device s={view} time={statusTime}>{screen(true)}</Device>
+              <DatesCtx.Provider value={dates}>
+                <Device s={view} time={statusTime}>{screen(true)}</Device>
+              </DatesCtx.Provider>
             </JobCtx.Provider>
           </div>
           <p className="text-[14px] font-semibold text-body">flowrate.agency</p>
@@ -973,8 +1066,9 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const steps: K[] = [1, 2, 3, 4];
   const stepLabel = (k: K) => `Step ${k} of 4: ${C[k].tab}${didStep(k) ? ", done" : ""}`;
   const kBar: K = cur ?? 4;
-  /* the last Next names the business, unless the name is too long for a button */
-  const lastNext = named && b.length <= 22 ? `Next: get this for ${b}` : "Next: what we'd set up";
+  /* what the live region says: the task line, or what a tap just did (until the task line changes) */
+  const taskLine = cur ? flat(stepDone(cur) ? C[cur].doneText : C[cur].task) : "";
+  const live = note && note.on === taskLine ? note.text : taskLine;
   /* on phones Next gets its own full-width row under the task (a big target, and the step name never gets squeezed) */
   const longAction = kBar >= 3 && stepDone(kBar);
 
@@ -985,7 +1079,10 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
         <li key={k}>
           <button
             type="button"
-            onClick={() => goTo(k)}
+            onClick={() => {
+              if (k !== s.step) replaceNext.current = true;
+              goTo(k);
+            }}
             aria-current={s.step === k ? "step" : undefined}
             aria-label={stepLabel(k)}
             className="relative block w-full h-2.5 cursor-pointer before:absolute before:inset-x-0 before:-top-3 before:-bottom-2 before:content-['']"
@@ -1013,34 +1110,34 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
           onClick={showMe}
           aria-label="Not sure? Show me"
           disabled={busy || (k === 4 && !s.armed)}
-          className="relative shrink-0 h-7 inline-flex items-center px-1 -mx-1 text-[14px] font-semibold text-heading/72 underline decoration-heading/30 underline-offset-[3px] cursor-pointer hover:text-heading hover:decoration-heading/60 disabled:opacity-45 disabled:cursor-default before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']"
+          className="group relative shrink-0 h-7 inline-flex items-center px-1 -mx-1 text-[14px] font-semibold text-heading/72 cursor-pointer hover:text-heading disabled:opacity-45 disabled:cursor-default before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']"
         >
-          <span className="max-[359px]:hidden">Not sure?&nbsp;</span>Show me
+          <span className="max-[359px]:hidden">Not sure?&nbsp;</span>
+          <span className="underline decoration-heading/24 underline-offset-[3px] group-hover:decoration-heading/60">Show me</span>
         </button>
       );
     }
     if (k < 3) return null;
     return (
       <button type="button" onClick={next} className="shrink-0 max-w-full inline-flex items-center justify-center gap-2 h-11 px-4 rounded-[10px] bg-[#101828] text-white dark:bg-white dark:text-[#101828] text-[14px] font-bold cursor-pointer hover:bg-black dark:hover:bg-white/90">
-        {k === 3 ? (
-          <span className="min-w-0 truncate">Next: your phone</span>
-        ) : (
-          <>
-            {/* the smallest phones get the short label, so the business name is never cut off */}
-            <span className="min-w-0 truncate max-[359px]:hidden">{lastNext}</span>
-            <span className="min-w-0 truncate min-[360px]:hidden">Next: what we&apos;d set up</span>
-          </>
-        )}
+        <span className="min-w-0 truncate">{k === 3 ? "Next: your phone" : "Next: what we'd set up"}</span>
         <ArrowR />
       </button>
     );
   };
   /* "Done" is marked by weight (and an ink tick), never by colour */
-  const taskText = (k: K) =>
+  const taskText = (k: K, isWide = false) =>
     stepDone(k) ? (
       <span className="font-bold">
         <Tick className="inline-block w-[0.95em] h-[0.95em] -mt-[0.18em] mr-1.5 align-middle" />
-        {C[k].doneText}
+        {isWide
+          ? C[k].doneText.split("\n").map((line, i) => (
+              <span key={i}>
+                {i > 0 && <br />}
+                {line}
+              </span>
+            ))
+          : flat(C[k].doneText)}
       </span>
     ) : (
       C[k].task
@@ -1051,7 +1148,9 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
 
   return (
     <JobCtx.Provider value={j}>
+      <DatesCtx.Provider value={dates}>
       <main className="bg-canvas min-h-svh">
+        <p className="sr-only" aria-live="polite">{live}</p>
         <div className="max-w-[1072px] mx-auto px-4 sm:px-8 pt-[80px] lg:pt-[64px] pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-20 xl:gap-x-24 lg:items-start">
           {/* left: what's happening, and what to tap */}
           <div className="lg:pt-[16px] min-w-0">
@@ -1073,23 +1172,23 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                 Still chasing customers to pay you?
               </motion.h1>
               <p className="sm:hidden mt-2 text-[14.5px] leading-[1.42] text-body [text-wrap:pretty]">
-                A friendly WhatsApp from <span className="font-semibold text-heading [overflow-wrap:anywhere]">{b}</span> every week until they pay. You&apos;re the customer first, then the{"\u00a0"}owner.
+                A friendly WhatsApp from <span className="font-semibold text-heading [overflow-wrap:anywhere]">{b}</span> every week until they pay. First see what your customer gets. Then see what you{"\u00a0"}get.
               </p>
               <p className="hidden sm:block mt-4 text-[17px] leading-[1.55] text-body [text-wrap:pretty]">
                 Chasing people for money is awkward, and it takes time you don&apos;t have. Here&apos;s the other way: a friendly WhatsApp from{" "}
-                <span className="font-semibold text-heading [overflow-wrap:anywhere]">{b}</span> every week until they pay. First you&apos;re the customer, then you&apos;re the owner. It takes about a{"\u00a0"}minute.
+                <span className="font-semibold text-heading [overflow-wrap:anywhere]">{b}</span> every week until they pay. First see what your customer gets. Then see what you get. It{"\u00a0"}takes about a{"\u00a0"}minute.
               </p>
             </motion.div>
 
             {/* phones: one compact bar (progress, step, task, button), the screen right under it, then why */}
             {!wide && (
-              <div className="lg:hidden max-w-[440px] mx-auto min-h-[calc(100svh-56px)]">
+              <div className="lg:hidden max-w-[440px] mx-auto sm:min-h-[calc(100svh-56px)]">
                 <div ref={barRef} className="mt-2.5 rounded-[16px] bg-paper border border-line px-3.5 pt-2 pb-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
                   {progress}
                   {/* the task comes before the button in reading and tab order; the grid puts the button top right */}
                   <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 items-center">
                     <p className="[grid-area:1/1] min-w-0 truncate py-1 text-[13px] font-semibold text-body tabular-nums">{stepName(kBar)}</p>
-                    <p ref={taskPhoneRef} tabIndex={-1} aria-live="polite" className="[grid-area:2/1/3/3] text-[15px] leading-[1.4] text-heading outline-none [overflow-wrap:anywhere] [text-wrap:pretty]">
+                    <p ref={taskPhoneRef} tabIndex={-1} className="[grid-area:2/1/3/3] min-h-[2.8em] text-[15px] leading-[1.4] font-semibold text-heading outline-none [overflow-wrap:anywhere] [text-wrap:pretty]">
                       {taskText(kBar)}
                     </p>
                     {action(kBar) && (
@@ -1111,7 +1210,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                   </div>
                 </div>
                 {cur && (
-                  <div className="mt-3 px-1 space-y-1">
+                  <div className="mt-3 space-y-1">
                     <p className="text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]">{C[cur].why}</p>
                     {s.sheet && <p className="text-[13px] text-body">Demo only: no money moves.</p>}
                   </div>
@@ -1120,7 +1219,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
             )}
 
             {/* desktop: the step card (progress, step, what's happening, the task with its button, why) or the closing card */}
-            <div ref={endRef} className={`mt-4 ${collapse ? "lg:mt-0" : "lg:mt-7"} max-w-[440px] lg:max-w-none mx-auto`}>
+            <div ref={endRef} className={`${cur ? "" : "mt-4"} ${collapse ? "lg:mt-0" : "lg:mt-7"} max-w-[440px] lg:max-w-none mx-auto`}>
               <AnimatePresence mode="wait" initial={false}>
                 {cur ? (
                   <motion.div
@@ -1133,27 +1232,24 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                   >
                     {progress}
                     <p className="mt-2.5 text-[13px] font-semibold text-body tabular-nums">{stepName(cur)}</p>
-                    <div aria-live={wide ? "polite" : undefined}>
-                      <AnimatePresence mode="wait" initial={false}>
-                        <motion.div
-                          key={cur}
-                          initial={reduce ? false : { opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -8, transition: { duration: 0.18 } }}
-                          transition={{ duration: 0.3, ease: EASE }}
-                        >
-                          <h2 className="mt-3 text-[17px] font-semibold text-heading leading-snug [text-wrap:balance]">{C[cur].title}</h2>
-                          <p className="mt-1 text-[15px] leading-[1.55] text-body [overflow-wrap:anywhere] [text-wrap:pretty]">{C[cur].story}</p>
-                          <div className="mt-5 flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
-                            <p ref={taskWideRef} data-k={cur} tabIndex={-1} className="min-w-0 basis-[280px] flex-1 text-[20px] leading-[1.35] font-semibold text-heading outline-none [overflow-wrap:anywhere] [text-wrap:pretty]">
-                              {taskText(cur)}
-                            </p>
-                            {action(cur) && <div className="shrink-0 max-w-full pt-0.5">{action(cur)}</div>}
-                          </div>
-                          <p className="mt-3 text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]">{C[cur].why}</p>
-                        </motion.div>
-                      </AnimatePresence>
-                    </div>
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.div
+                        key={cur}
+                        initial={reduce ? false : { opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -8, transition: { duration: 0.18 } }}
+                        transition={{ duration: 0.3, ease: EASE }}
+                      >
+                        {/* while it's to do, "Show me" sits beside the task; once it's done, Next sits under it (3b and 4b alike) */}
+                        <div className={`mt-3 ${cur >= 3 && stepDone(cur) ? "" : "flex flex-wrap items-start justify-between gap-x-5 gap-y-3"}`}>
+                          <p ref={taskWideRef} data-k={cur} tabIndex={-1} className="min-w-0 basis-[280px] flex-1 text-[20px] leading-[1.35] font-semibold text-heading outline-none [overflow-wrap:anywhere] [text-wrap:pretty]">
+                            {taskText(cur, true)}
+                          </p>
+                          {action(cur) && <div className={cur >= 3 && stepDone(cur) ? "mt-4" : "shrink-0 max-w-full pt-1"}>{action(cur)}</div>}
+                        </div>
+                        <p className="mt-3 text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]">{C[cur].why}</p>
+                      </motion.div>
+                    </AnimatePresence>
                   </motion.div>
                 ) : (
                   <motion.div
@@ -1167,38 +1263,45 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                       {named ? `Want this for ${b}?` : "Want this for your business?"}
                     </h2>
                     <p className="mt-3 text-[16px] leading-[1.55] text-heading [text-wrap:pretty]">
-                      Flowrate sets this up for {named ? b : "your business"}: the WhatsApp reminders, the pay button, the thank-you and the invoice list on your phone. We fit it to the way you invoice{"\u00a0"}now.
+                      Flowrate sets this up for you: the WhatsApp reminders, the pay button, the thank-you and your invoice list. Add an invoice once, and it chases until it&apos;s{"\u00a0"}paid.
                     </p>
                     <ul className="mt-4 border-y border-line divide-y divide-line text-[15px] leading-[1.5] text-heading/72">
-                      <li className="py-2.5 [text-wrap:pretty]">Your customers pay through your own Yoco or bank payment link, so the money lands in your account, never{"\u00a0"}ours.</li>
-                      <li className="py-2.5 [text-wrap:pretty]">Customer paid cash or EFT? Mark it paid on your phone and the reminders{"\u00a0"}stop.</li>
-                      <li className="py-2.5 [text-wrap:pretty]">No app to download. Your invoice list is a private page on your{"\u00a0"}phone.</li>
+                      <li className="py-2.5 [text-wrap:pretty]">Your customers pay through your own Yoco or Paystack account, so the money lands in your account, never ours. The moment they pay, the reminders{"\u00a0"}stop.</li>
+                      <li className="py-2.5 [text-wrap:pretty]">Paid cash or by bank transfer? Tap Mark paid and the reminders{"\u00a0"}stop.</li>
+                      <li className="py-2.5 [text-wrap:pretty]">Your invoice list is a private link only you can open. No app to{"\u00a0"}install.</li>
                     </ul>
                     {SHOW_PRICE && <p className="mt-3 text-[15px] font-semibold text-heading">Set up from R6,500, then R650 a month.</p>}
 
-                    {/* the message the button gets ready, as it will look in WhatsApp */}
+                    {/* the message the button gets ready, as it will look in WhatsApp: the bubble alone, right-aligned on the card */}
                     <p className="mt-5 text-[14px] leading-5 text-heading/72">Your message, ready to go:</p>
-                    <figure className="mt-2 rounded-[14px] bg-[#EFEAE2] px-3 py-3" data-theme="light" style={{ fontFamily: SYS }}>
-                      <figcaption className="sr-only">The message the button gets ready for you to send</figcaption>
-                      <div className="relative ml-auto mr-[7px] w-fit max-w-[88%] rounded-[10px] rounded-tr-none bg-[#D9FDD3] px-2.5 py-2 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
-                        <svg viewBox="0 0 8 13" className="absolute -right-[7px] top-0 w-2 h-[13px] text-[#D9FDD3]" fill="currentColor" aria-hidden>
+                    <figure className="mt-2" style={{ fontFamily: SYS }}>
+                      <figcaption className="sr-only">Preview of your WhatsApp message</figcaption>
+                      <div className="relative ml-auto mr-[7px] w-fit max-w-[85%] rounded-[10px] rounded-tr-none bg-[#D9FDD3] dark:bg-[#005C4B] px-2.5 py-2 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
+                        <svg viewBox="0 0 8 13" className="absolute -right-[7px] top-0 w-2 h-[13px] text-[#D9FDD3] dark:text-[#005C4B]" fill="currentColor" aria-hidden>
                           <path d="M0 0v10.5l7.3-8.1C8.1 1.5 7.5 0 6.2 0z" />
                         </svg>
-                        <p className="text-[14px] leading-[1.4] text-[#111B21] [overflow-wrap:anywhere] [text-wrap:pretty]">{waText}</p>
+                        <p className="text-[14px] leading-[1.4] text-[#111B21] dark:text-[#E9EDEF] [overflow-wrap:anywhere] [text-wrap:pretty]">{waText}</p>
                       </div>
                     </figure>
 
+                    {/* a real person answers: Andrew's photo (a 3 KB crop) and name, right above the button */}
+                    <div className="mt-6 flex items-center gap-3">
+                      <Image src="/andrew-replies-128.webp" alt="" width={40} height={40} unoptimized className="w-10 h-10 shrink-0 rounded-full object-cover" />
+                      <p className="text-[14px] leading-5 text-body">
+                        <span className="font-semibold text-heading">Andrew from Flowrate</span> replies on WhatsApp
+                      </p>
+                    </div>
                     {/* the site's PrimaryButton look (uppercase, green, 8 px radius), with the WhatsApp glyph in place of the arrow */}
                     <a
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-6 w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-green text-[#0C1A0D] font-bold uppercase tracking-[0.025em] text-[14px] px-6 py-4 rounded-lg hover:bg-green-light transition-colors cursor-pointer"
+                      className="mt-3 w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-green text-[#0C1A0D] font-bold uppercase tracking-[0.025em] text-[14px] px-6 py-4 rounded-lg hover:bg-green-light transition-colors cursor-pointer"
                     >
                       <WaGlyph />
                       Message us on WhatsApp
                     </a>
-                    <p className="mt-3 text-[14px] leading-[1.5] text-heading/72 [text-wrap:pretty]">We&apos;ll ask how you invoice now and tell you exactly what it would cost. No{"\u00a0"}obligation.</p>
+                    <p className="mt-3 text-[14px] leading-[1.5] text-heading/72 [text-wrap:pretty]">We&apos;ll ask how you invoice now and give you a fixed price before anything starts. No{"\u00a0"}obligation.</p>
                     <button type="button" onClick={startAgain} className="mt-1 -ml-1 px-1 inline-flex items-center h-11 text-[14px] font-semibold text-heading underline decoration-heading/30 underline-offset-4 hover:decoration-heading cursor-pointer">
                       Start again
                     </button>
@@ -1207,13 +1310,14 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
               </AnimatePresence>
             </div>
 
-            <p className="mt-4 max-w-[440px] lg:max-w-none mx-auto px-1 lg:px-0 text-[13px] leading-[1.5] text-body [text-wrap:pretty]">
-              {named ? `A made-up example for ${b}.` : "A made-up example."} Nothing you tap is sent or{"\u00a0"}saved.
+            <p className="mt-6 lg:mt-4 max-w-[440px] lg:max-w-none mx-auto text-[13px] leading-[1.5] text-body [text-wrap:pretty]">
+              {named ? `A made-up example for ${b}.` : "A made-up example."} No real customer gets a message, and no money{"\u00a0"}moves.
             </p>
           </div>
 
           {/* right, on wide screens: the phone */}
-          <div className="hidden lg:flex flex-col items-center gap-2 sticky top-[76px]">
+          {/* the same top at every step, step 5 included */}
+          <div className="hidden lg:flex flex-col items-center gap-2 self-start mt-4 sticky top-[84px]">
             <Whose owner={s.owner} reduce={reduce} />
             <div style={{ zoom: fit }}>
               <Device s={s} time={statusTime}>{wide ? screen(true) : null}</Device>
@@ -1224,6 +1328,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
           </div>
         </div>
       </main>
+      </DatesCtx.Provider>
     </JobCtx.Provider>
   );
 }
