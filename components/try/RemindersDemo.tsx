@@ -47,8 +47,8 @@ const SHOW_PRICE = false;
    says where it opens. "Replies come to you." never breaks, so it can't leave "come to you." alone on a line. */
 const FACTS = [
   { lead: "Money goes straight to you.", text: "Customers pay into your own Yoco or Paystack account, never through us. We take no\u00a0cut." },
-  { lead: "You can step in.", text: "Paid cash or straight into your bank? Tap Mark paid. Someone needs more time? Pause their\u00a0reminders." },
-  { lead: "Sent in your business name.", text: "We set up a new WhatsApp number just for the reminders, so your own WhatsApp stays as it is. Replies\u00a0come\u00a0to\u00a0you." },
+  { lead: "You can step in.", text: "Paid cash or straight into your bank? Tap Mark\u00a0paid. Someone needs more time? Pause their\u00a0reminders." },
+  { lead: "Sent in your business name.", text: "We set up a new WhatsApp number just for the reminders, so your own WhatsApp stays as\u00a0it\u00a0is. Replies\u00a0come\u00a0to\u00a0you." },
   { lead: "Nothing to install.", text: "Your invoice list opens in your phone's browser. Adding an invoice takes about a\u00a0minute." },
 ];
 
@@ -274,6 +274,9 @@ const AT: Record<Step, S> = {
 type Copy = { tab: string; task: string; doneText: string; why: string; target: Target };
 /* what a Mark paid did: step 4's line under the phone, and (phones) the step card for a moment, where it's seen */
 const MARKED_LINE = "Marked paid. Their reminders stop\u00a0too.";
+/* how long a phone's step card says MARKED_LINE before it gives the next task back: long enough to read, short
+   enough that the next thing to do is never far off */
+const MARK_NOTE = 1500;
 /* keeps the last two words of a line together, so no line ends on one lonely word */
 const nb = (t: string) => t.replace(/ (\S+)$/, "\u00a0$1");
 const glue = (c: Copy): Copy => ({ ...c, task: nb(c.task), doneText: nb(c.doneText), why: nb(c.why) });
@@ -296,7 +299,7 @@ const copy = (n: string, banner: boolean, sheet: boolean, marked = false): Recor
     },
     2: {
       tab: "Payment",
-      task: "Tap Pay R6,200. It's a demo, so nothing is charged.",
+      task: "Tap Pay R6,200.",
       doneText: "Paid, straight from the message.",
       why: "Your customer doesn't have to look for your bank details or ask how much they owe.",
       target: "pay",
@@ -310,7 +313,7 @@ const copy = (n: string, banner: boolean, sheet: boolean, marked = false): Recor
     },
     4: {
       tab: "Your invoices",
-      /* after a Mark paid (its note gone, 2 s) the task comes back, shorter: the ring is still on her row */
+      /* after a Mark paid (its note gone, MARK_NOTE) the task comes back, shorter: the ring is still on her row */
       task: banner ? "Now you're the owner.\nThis is your phone." : marked ? `Now tap ${n}'s invoice.` : `Tap ${n}'s invoice to see what happened.`,
       doneText: "Paid, thanked, reminders stopped.\nNobody had to chase.",
       /* one instruction at a time: the step text says what to tap, this line only explains */
@@ -410,9 +413,10 @@ function Tip({ show, down, dark }: { show: boolean; down: boolean; dark: boolean
 }
 /* the guide ring (what to tap next) is its own layer over the target, so nothing next to it can paint over it. It is
    never a focus ring: keyboard focus anywhere on the page is the browser's own ring, the one focus style. When the
-   target itself has keyboard focus the guide ring steps aside (one ring on it, not two). It fades out in 200 ms. */
+   target itself has keyboard focus the guide ring steps aside at once (one ring on it, not two, in every frame). From
+   one target to the next it fades out in 200 ms. */
 const Ring = ({ on, className }: { on: boolean; className: string }) => (
-  <span aria-hidden className={`pointer-events-none absolute z-10 border-2 transition-colors duration-200 group-has-[:focus-visible]/tap:border-transparent ${className} ${on ? "border-[#101828]" : "border-transparent"}`} />
+  <span aria-hidden className={`pointer-events-none absolute z-10 border-2 transition-colors duration-200 group-has-[:focus-visible]/tap:border-transparent group-has-[:focus-visible]/tap:transition-none ${className} ${on ? "border-[#101828]" : "border-transparent"}`} />
 );
 
 /* at: where the fingertip lands, the target's centre unless a button's words would be under it */
@@ -503,8 +507,16 @@ const tight = (fill: HTMLElement, view: HTMLElement, stack: HTMLElement, lift: n
   const min = parseFloat(getComputedStyle(m).minHeight) || 0;
   return min > 0 && natural > min + 0.5;
 };
+/* an earlier week's reminder never shows its words without its date: the same reminder twice, one undated, reads as a
+   glitch or spam. At step 1 (first: no sheet yet) the earlier weeks park so each one's date chip is in view (CHIP_AIR
+   under the edge) or its words are all above the edge (only its Pay invoice row shows). Where no place does that (a
+   tall phone: an earlier reminder fits whole, its date doesn't, and hiding its words would take more than O_MAX) the
+   earlier weeks aren't drawn at all ("gone", on the older block): the thread starts at "Today". Kept from step 1 to
+   the thank-you, as "tight" is, so nothing comes or goes in the middle; set before the first paint too (FILL_JS). */
+/* how far the earlier weeks can move up: a chip's whole no-go band */
+const O_MAX = 34;
 type Park = { o: number; lift: number };
-function parkChat(view: HTMLElement, stack: HTMLElement, older: HTMLElement | null, was: Park, fixed: boolean): Park & { fade: boolean; hide: Set<Element> } {
+function parkChat(view: HTMLElement, stack: HTMLElement, older: HTMLElement | null, was: Park, fixed: boolean, first: boolean): Park & { fade: boolean; hide: Set<Element>; gone: boolean } {
   /* y from the chat's top edge, from layout alone (the bubbles' landing transforms don't count) */
   const yOf = (el: HTMLElement) => {
     let y = 0;
@@ -522,12 +534,41 @@ function parkChat(view: HTMLElement, stack: HTMLElement, older: HTMLElement | nu
     const y = yOf(el) + was.lift + (old ? was.o : 0);
     return { top: y, bottom: y + el.offsetHeight, old, el };
   };
-  const chips = [...view.querySelectorAll<HTMLElement>("[data-chip]")].filter((c) => c.offsetParent).map(at);
+  /* the earlier weeks: each one's date chip, and its reminder's words (as in blocks: the time included) */
+  const weeks = older
+    ? [...older.children].flatMap((g) => {
+        const c = g.querySelector<HTMLElement>("[data-chip]");
+        const t = g.querySelector<HTMLElement>("[data-text]");
+        if (!c || !t) return [];
+        const w = at(t);
+        return [{ chip: at(c), words: { ...w, top: w.top + (parseFloat(getComputedStyle(t).paddingTop) || 0), bottom: w.bottom - 5 } }];
+      })
+    : [];
+  /* the room the thread has over its messages (< 0: more thread than screen, the 3b hold). On a phone the thread
+     only lifts into a screen it overflows (3b): at step 1 Pay invoice stays exactly where the page put it, and the
+     earlier weeks alone move (up to 34 px: a chip's whole no-go band) */
+  const room = view.clientHeight - (stack.offsetHeight - was.lift - (fixed ? was.o : 0));
+  let lo = -6;
+  let hi = 12;
+  if (!fixed && room > -1) lo = hi = 0;
+  else if (!fixed) lo = Math.max(lo, Math.ceil(room));
+  const y = (it: It, o: number, l: number) => it.top - l - (it.old ? o : 0);
+  const dated = (o: number, l: number) => weeks.every((w) => y(w.chip, o, l) >= CHIP_AIR || y(w.words, o, l) + (w.words.bottom - w.words.top) <= 0.5);
+  /* gone: phones only (the wide screen's thread always has a dated place) */
+  let gone = !fixed && !!older && older.hasAttribute("data-gone");
+  if (first && weeks.length && !fixed) {
+    gone = true;
+    for (let l = lo; l <= hi && gone; l++) for (let o = 0; o <= O_MAX && gone; o++) if (dated(o, l)) gone = false;
+  }
+  /* gone, the earlier weeks count for nothing */
+  const live = (el: HTMLElement) => !(gone && older?.contains(el));
+  const chips = [...view.querySelectorAll<HTMLElement>("[data-chip]")].filter((c) => c.offsetParent && live(c)).map(at);
   /* a bubble's shadow reaches 2 px under it */
-  const bubbles = [...view.querySelectorAll<HTMLElement>("[data-bubble]")].map(at).map((x) => ({ ...x, bottom: x.bottom + 2 }));
+  const bubbles = [...view.querySelectorAll<HTMLElement>("[data-bubble]")].filter(live).map(at).map((x) => ({ ...x, bottom: x.bottom + 2 }));
   const lines: It[] = [];
   const blocks: It[] = [];
   view.querySelectorAll<HTMLElement>("[data-text]").forEach((p) => {
+    if (!live(p)) return;
     const b = at(p);
     const cs = getComputedStyle(p);
     const pt = parseFloat(cs.paddingTop) || 0;
@@ -539,27 +580,20 @@ function parkChat(view: HTMLElement, stack: HTMLElement, older: HTMLElement | nu
   });
   /* the button's words, centred in its 44 px */
   view.querySelectorAll<HTMLElement>("[data-btn]").forEach((x) => {
+    if (!live(x)) return;
     const b = at(x);
     lines.push({ top: b.top + 12, bottom: b.bottom - 12, old: b.old });
   });
-  /* the room the thread has over its messages (< 0: more thread than screen, the 3b hold). On a phone the thread
-     only lifts into a screen it overflows (3b): at step 1 Pay invoice stays exactly where the page put it, and the
-     earlier weeks alone move (up to 34 px: a chip's whole no-go band) */
-  const room = view.clientHeight - (stack.offsetHeight - was.lift - (fixed ? was.o : 0));
-  let lo = -6;
-  let hi = 12;
-  if (!fixed && room > -1) lo = hi = 0;
-  else if (!fixed) lo = Math.max(lo, Math.ceil(room));
-  const y = (it: It, o: number, l: number) => it.top - l - (it.old ? o : 0);
-  /* best first: chips clear and no text cut, then chips clear, then the rest; then the cheapest */
-  const rank = (c: { text: boolean; chips: boolean }) => (c.chips ? 0 : 2) + (c.text ? 0 : 1);
+  /* best first: (at step 1) every earlier reminder dated, then chips clear and no text cut, then chips clear, then the
+     rest; then the cheapest */
+  const rank = (c: { text: boolean; chips: boolean; dated: boolean }) => (c.dated ? 0 : 4) + (c.chips ? 0 : 2) + (c.text ? 0 : 1);
   const chipOk = (c: It, o: number, l: number) => {
     const t = y(c, o, l);
     return t + (c.bottom - c.top) <= 0.5 || t >= CHIP_AIR;
   };
-  let best: { o: number; l: number; cost: number; text: boolean; chips: boolean } | null = null;
+  let best: { o: number; l: number; cost: number; text: boolean; chips: boolean; dated: boolean } | null = null;
   for (let l = lo; l <= hi; l++) {
-    for (let o = 0; o <= 34; o++) {
+    for (let o = 0; o <= O_MAX; o++) {
       const chipsOk = chips.every((c) => chipOk(c, o, l));
       const textOk = lines.every((t) => {
         const a = y(t, o, l);
@@ -578,16 +612,16 @@ function parkChat(view: HTMLElement, stack: HTMLElement, older: HTMLElement | nu
         if (a < 0 && a + (b.bottom - b.top) > 0) cut += 3;
       });
       const cost = o + Math.max(0, o - 14) + 1.5 * Math.abs(l) + cut;
-      const cand = { o, l, cost, text: textOk, chips: chipsOk };
+      const cand = { o, l, cost, text: textOk, chips: chipsOk, dated: !first || gone || dated(o, l) };
       if (!best || rank(cand) < rank(best) || (rank(cand) === rank(best) && cost < best.cost)) best = cand;
     }
   }
-  const b = best ?? { o: 0, l: 0, text: true, chips: true };
+  const b = best ?? { o: 0, l: 0, text: true, chips: true, dated: true };
   const hide = new Set<Element>();
   chips.forEach((c) => {
     if (!chipOk(c, b.o, b.l) && c.el) hide.add(c.el);
   });
-  return { o: b.o, lift: b.l, fade: !b.text, hide };
+  return { o: b.o, lift: b.l, fade: !b.text, hide, gone };
 }
 
 function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice }: { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; safe: boolean; fixed: boolean; intro: boolean; onPayInvoice: () => void }) {
@@ -595,7 +629,7 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
   /* the thread is cut at the top, the way WhatsApp opens a chat: the newest message always sits on the bottom (the
      thank-you at 3b too), and the earlier weeks' reminders, each under its date, run up under the chat header
      ("every week"). On phones they hang above today's messages and add nothing to the phone's height: they show only
-     where the screen has room for them. */
+     where the screen has room for them, and never without their date (parkChat, "gone"). */
   const text = (
     <>
       Hi {n}, a friendly reminder from {b}: invoice 0527 for R6,200 is still unpaid. Pay securely with the button below. Already paid? Please ignore{"\u00a0"}this.
@@ -622,8 +656,9 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
       const t = tight(fill, view, stack, parked.current.lift);
       if (t !== fill.hasAttribute("data-tight")) fill.toggleAttribute("data-tight", t);
     }
-    const p = parkChat(view, stack, older, parked.current, fixed);
+    const p = parkChat(view, stack, older, parked.current, fixed, s.step === 1 && !s.sheet);
     parked.current = { o: p.o, lift: p.lift };
+    if (older && p.gone !== older.hasAttribute("data-gone")) older.toggleAttribute("data-gone", p.gone);
     stack.style.paddingBottom = `calc(0.625rem + ${p.lift}px)`;
     /* in the thread on a tall screen; on a phone hung above "Today" (the stack's top padding is CHIP_AIR: Today's chip
        12 px under the edge on a screen sized to its messages). Both are written, so a layout change leaves nothing
@@ -661,11 +696,11 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
       </div>
 
       {/* parked by `park` (above): the stack's bottom padding, the earlier weeks' bottom (or margin), the fade */}
-      <div ref={viewRef} className="relative flex-1 min-h-0 bg-[#EFEAE2] overflow-hidden flex flex-col justify-end">
+      <div ref={viewRef} data-chat className="relative flex-1 min-h-0 bg-[#EFEAE2] overflow-hidden flex flex-col justify-end">
         {/* transition-none: under reduced motion the site gives every element a 0.01 ms transition (globals.css), which
             would leave the parked values a frame behind what parkChat reads */}
         <div ref={stackRef} className="relative shrink-0 flex flex-col px-2.5 pt-[12px] pb-2.5 transition-none">
-          <div ref={olderRef} aria-hidden className={`flex flex-col gap-1.5 transition-none ${fixed ? "mb-[6px]" : "absolute inset-x-2.5 bottom-[calc(100%-6px)]"}`}>
+          <div ref={olderRef} data-older aria-hidden suppressHydrationWarning className={`flex flex-col gap-1.5 transition-none data-[gone]:invisible ${fixed ? "mb-[6px]" : "absolute inset-x-2.5 bottom-[calc(100%-6px)]"}`}>
             {[dates.wk2, dates.wk1].map((d) => (
               <div key={d} className="flex flex-col gap-1.5 pt-1">
                 <DayChip>{d}</DayChip>
@@ -896,7 +931,8 @@ function RowBody({ row, onMark, markLook = false }: { row: Row; onMark?: (key: b
   );
 }
 const corners = (first: boolean, last: boolean) => `${first ? "rounded-t-[12px]" : ""} ${last ? "rounded-b-[12px]" : ""}`;
-const Hairline = ({ show }: { show: boolean }) => (show ? <span aria-hidden className="absolute top-0 left-3.5 right-0 h-px bg-[#E4E4E8]" /> : null);
+/* a row's divider is its own top edge: under its focus ring it goes (it would paint over the ring's inner half) */
+const Hairline = ({ show }: { show: boolean }) => (show ? <span aria-hidden className="absolute top-0 left-3.5 right-0 h-px bg-[#E4E4E8] [:focus-visible>&]:hidden" /> : null);
 
 /* focusable: a row just marked paid, which keyboard focus follows to Paid. Its focus ring is the page's one focus
    style (the browser's own ring), never the ink guide ring, which marks the next thing to tap (Tanya's row) and stays
@@ -1057,23 +1093,30 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, cap, keyCloseRef, onRow,
   useEffect(() => () => glide.current?.stop(), []);
 
   /* the list's last 16 px fade out, so a row it cuts off reads as more list below. A row, card or heading whose
-     first line would sit faint in that fade (a smudge) is left out instead: the list ends 2 px into its top, with
-     a 12 px fade before that. Where the list is headed (listTo), not where a glide has got to; again once "Still to
-     pay" has folded away. */
+     first line would sit faint in that fade (a smudge) is left out instead, and whatever is above it stays whole and
+     full strength, with the ring on it (the guide ring is inside a row; a focus ring reaches up to 3 px out of it):
+     under a row the list ends 4 px into the next row's top (its divider and a 1 px edge); under a heading, a row or
+     card ends 2 px into its top (only that sliver fades); a heading fades out over its top padding, above its words.
+     Where the list is headed (listTo), not where a glide has got to; again once "Still to pay" has folded away. */
   const trimEnd = () => {
     const L = listRef.current;
     if (!L) return;
     const V = L.clientHeight;
     let end = V;
+    let from = V;
     L.querySelectorAll<HTMLElement>("[data-row], [data-tap='row'], [data-next], [data-head]").forEach((el) => {
       const top = el.offsetTop - listTo.current;
       const head = el.hasAttribute("data-head");
       const pt = head ? parseFloat(getComputedStyle(el).paddingTop) || 0 : 0;
       const line = head ? top + pt - 1 : top + 9;
       if (line + 20 <= V - 16 || line >= V - 1) return;
-      end = Math.min(end, head ? top + pt - 3 : top + 2);
+      const row = !head && !!el.previousElementSibling?.matches("[data-row], [data-tap='row']");
+      const e = head ? top + pt - 3 : row ? top + 4 : top + 2;
+      if (e >= end) return;
+      end = e;
+      from = head ? Math.max(e - 12, top + 3) : row ? top + 3 : top;
     });
-    const m = end < V - 0.5 ? `linear-gradient(to bottom, #000 ${Math.max(0, end - 12)}px, transparent ${Math.max(0, end)}px)` : "";
+    const m = end < V - 0.5 ? `linear-gradient(to bottom, #000 ${Math.max(0, from)}px, transparent ${Math.max(0, end)}px)` : "";
     L.style.maskImage = m;
     L.style.webkitMaskImage = m;
   };
@@ -1393,11 +1436,14 @@ const STATUS_H = 46;
    (508 px at most: 528 less the 20 px the demo line under "Your customer's phone" added above it, so Pay invoice is
    where it was on a tall phone), unless that would put Pay invoice (96 px above the screen's bottom) less than 16 px above the
    bottom of the first screen; then as tall as that allows (and never shorter than the reminder needs). The earlier
-   weeks' reminders fill the room above today's. --fill-top is where the screen starts on the page at step 1. At 3b
-   the screen is held at the height it had at step 1 (the thank-you pushes the thread up under the chat header). */
+   weeks' reminders fill the room above today's, never without their date (parkChat, "gone"). --fill-top is where the
+   screen starts on the page at step 1. At 3b the screen is held at the height it had at step 1 (the thank-you pushes
+   the thread up under the chat header). */
 const FILL = "max-md:min-h-[min(508px,calc(100svh_-_var(--fill-top)_+_80px))]";
-/* and, the same way as `tight` (the chip is still in here), whether "Today" leaves the screen */
-const FILL_JS = `(function(){var w=document.currentScript&&document.currentScript.previousElementSibling,e=w&&w.querySelector("[data-fill]");if(!e)return;w.style.setProperty("--fill-top",Math.round(e.getBoundingClientRect().top+scrollY)+"px");var m=e.firstElementChild,h=m?parseFloat(getComputedStyle(m).minHeight)||0:0;if(h>0&&m.offsetHeight>h+0.5)e.setAttribute("data-tight","")})()`;
+/* and, the same way as `tight` (the chip is still in here), whether "Today" leaves the screen; then, as parkChat does
+   on a phone at step 1, whether the earlier weeks are gone (last week's words can't be in view without its date, and
+   moving them up O_MAX doesn't take them out of view) */
+const FILL_JS = `(function(){var w=document.currentScript&&document.currentScript.previousElementSibling,e=w&&w.querySelector("[data-fill]");if(!e)return;w.style.setProperty("--fill-top",Math.round(e.getBoundingClientRect().top+scrollY)+"px");var m=e.firstElementChild,h=m?parseFloat(getComputedStyle(m).minHeight)||0:0;if(h>0&&m.offsetHeight>h+0.5)e.setAttribute("data-tight","");var o=e.querySelector("[data-older]"),v=o&&o.closest("[data-chat]");if(!v)return;var c=o.querySelectorAll("[data-chip]"),t=o.querySelectorAll("[data-text]");if(!c.length||!t.length)return;var y=v.getBoundingClientRect().top;if(c[c.length-1].getBoundingClientRect().top-y<${CHIP_AIR}&&t[t.length-1].getBoundingClientRect().bottom-5-y>${O_MAX + 0.5})o.setAttribute("data-gone","")})()`;
 
 /* the status bar takes the colour of the app bar under it, and dims with the scrim */
 const statusBg = (s: S) => (s.owner ? "#FFFFFF" : s.sheet ? "#F9F9F9" : "#F6F6F6");
@@ -1434,12 +1480,12 @@ function MiniStatus({ s, time }: { s: S; time: string }) {
 }
 
 /* whose phone this is: a plain caption over the frame, the same on both layouts */
-/* whose phone this is, in ink so nobody takes the invoice for their own, and under it, on every step, that it's a demo
-   (the first screen has pay buttons and a business they don't know). One line each at every width: 38 px in all, 20
+/* whose phone this is, in ink so nobody takes the invoice for their own, and under it, that it's a demo (the first
+   screen has pay buttons and a business they don't know). One line each at every width: 38 px in all, 20
    more than the label alone (the customer's screen gives those back on a tall phone, FILL). */
-/* fold: the phone layout, where the demo line gives its 18 px back to your phone's screen at steps 4 and 5 (it's for
-   the first screens: the reminder and the pay sheet), so the list needn't scroll at step 4 (sizeOwner measures
-   without it) */
+/* the demo line is for the customer's screens (the reminder and the pay sheet): on your phone (steps 4 and 5) it goes.
+   fold: the phone layout, where it gives its 18 px back to your phone's screen, so the list needn't scroll at step 4
+   (sizeOwner measures without it); on wide screens it keeps its place, so the phone under it doesn't move */
 function Whose({ owner, reduce, fold = false }: { owner: boolean; reduce: boolean; fold?: boolean }) {
   return (
     <div className="text-center">
@@ -1450,8 +1496,8 @@ function Whose({ owner, reduce, fold = false }: { owner: boolean; reduce: boolea
           </motion.span>
         </AnimatePresence>
       </p>
-      <p data-demo className={`mt-[2px] h-[16px] whitespace-nowrap text-[12.5px] leading-[16px] text-body ${fold && owner ? "hidden" : ""}`}>
-        Demo only. Nothing is charged<span className="max-[389px]:hidden"> and no message is sent</span><span className="min-[390px]:hidden"> or sent</span>.
+      <p data-demo className={`mt-[2px] h-[16px] whitespace-nowrap text-[12.5px] leading-[16px] text-body ${owner ? (fold ? "hidden" : "invisible") : ""}`}>
+        Demo only. No real message or payment.
       </p>
     </div>
   );
@@ -1492,12 +1538,13 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const [hush, setHush] = useState<string | null>(null);
   /* one live region for screen readers (nothing that takes focus is live): the task line, or what a tap just did */
   const [note, setNote] = useState<{ text: string; on: string } | null>(null);
-  /* phones: "Marked paid. Their reminders stop too." in the step card for 2 s after a Mark paid (h: the task line's
-     height before it, kept, so the card doesn't change height), then "Now tap Tanya's invoice." */
+  /* phones: "Marked paid. Their reminders stop too." in the step card for MARK_NOTE after a Mark paid (h: the task
+     line's height before it, kept, so the card doesn't change height), then the next task, "Now tap Tanya's invoice."
+     (or, once her invoice has been seen, the step's done line) */
   const [markNote, setMarkNote] = useState<{ k: number; h: number } | null>(null);
   useEffect(() => {
     if (!markNote) return;
-    const t = setTimeout(() => setMarkNote(null), 2000);
+    const t = setTimeout(() => setMarkNote(null), MARK_NOTE);
     return () => clearTimeout(t);
   }, [markNote]);
   const taskLineRef = useRef("");
@@ -2697,7 +2744,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
 
             <p className="mt-6 lg:mt-4 max-w-[440px] lg:max-w-none mx-auto text-[13px] leading-[1.5] text-body [text-wrap:pretty]">
               {/* never "a made-up example for <their business>": that reads as if their business is the made-up part */}
-              A made-up customer and invoice. No real message is sent, and no money{"\u00a0"}moves.
+              A made-up customer and invoice.
             </p>
           </div>
 
