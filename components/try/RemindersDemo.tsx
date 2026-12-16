@@ -695,8 +695,10 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
         </span>
       </div>
 
-      {/* parked by `park` (above): the stack's bottom padding, the earlier weeks' bottom (or margin), the fade */}
-      <div ref={viewRef} data-chat className="relative flex-1 min-h-0 bg-[#EFEAE2] overflow-hidden flex flex-col justify-end">
+      {/* parked by `park` (above): the stack's bottom padding, the earlier weeks' bottom (or margin), the fade. A clip,
+          not a scroll box (overflow: clip where the browser has it): no drag, wheel, key or focus can scroll the thread,
+          so on a tall phone, where the earlier weeks are hidden, a drag on the chat moves the page, never the thread */}
+      <div ref={viewRef} data-chat className="relative flex-1 min-h-0 bg-[#EFEAE2] overflow-hidden supports-[overflow:clip]:overflow-clip flex flex-col justify-end">
         {/* transition-none: under reduced motion the site gives every element a 0.01 ms transition (globals.css), which
             would leave the parked values a frame behind what parkChat reads */}
         <div ref={stackRef} className="relative shrink-0 flex flex-col px-2.5 pt-[12px] pb-2.5 transition-none">
@@ -1540,7 +1542,8 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const [note, setNote] = useState<{ text: string; on: string } | null>(null);
   /* phones: "Marked paid. Their reminders stop too." in the step card for MARK_NOTE after a Mark paid (h: the task
      line's height before it, kept, so the card doesn't change height), then the next task, "Now tap Tanya's invoice."
-     (or, once her invoice has been seen, the step's done line) */
+     (or, once her invoice has been seen, the step's done line). The task line is never less than 2 lines tall
+     (min-h-[2.8em]), so the note, 2 lines on narrow phones, giving way to the 1-line task doesn't move the phone */
   const [markNote, setMarkNote] = useState<{ k: number; h: number } | null>(null);
   useEffect(() => {
     if (!markNote) return;
