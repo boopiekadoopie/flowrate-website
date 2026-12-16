@@ -38,19 +38,16 @@ const DatesCtx = createContext<Dates>(datesFor(""));
 /* No price on the page (Andrew, 14 Dec). Set to true to show the set-up price on the closing card. */
 const SHOW_PRICE = false;
 
-/* the closing card's facts: what's true of what we'd build, in the order things happen. Four, each a short bold lead
-   and then Andrew's wording. The last two are Andrew's commitments (15 Dec): a pause for any customer, and a separate
-   reminders number in the business's name (sharing the owner's own number isn't offered for South African numbers),
-   with every reply going to the owner. */
+/* the closing card's facts, money first: a cold reader skims the bold leads only, so each lead has to say a gain on
+   its own ("A minute per invoice." read as more admin). The last two are Andrew's commitments (15 Dec): Mark paid and
+   a pause for any customer, and a separate reminders number in the business's name (sharing the owner's own number
+   isn't offered for South African numbers), with every reply going to the owner. Short on purpose: four longer facts
+   push Message us on WhatsApp off a 390 x 844 phone's first screen when the business name is long. */
 const FACTS = [
-  { lead: "A minute per invoice.", text: "Adding an invoice takes a minute on your phone. No app to\u00a0install." },
-  { lead: "Money goes straight to you.", text: "Customers pay into your own Yoco or Paystack account, never through us. The moment they pay, the reminders\u00a0stop." },
-  { lead: "You stay in control.", text: "Paid in cash or by bank transfer? Tap Mark paid and the reminders stop. Need to give someone more time? Pause their\u00a0reminders." },
-  /* the short form of "Reminders come from a separate WhatsApp number in your business name, so your own WhatsApp
-     stays as it is. When a customer replies, it comes straight to you.": the long one leaves Message us on WhatsApp
-     only 33 px clear of a 390 x 844 phone's first screen (40 wanted), and pushes it off that screen when the
-     business name is long */
-  { lead: "Replies come to you.", text: "Reminders come from a separate WhatsApp number in your business name. Replies come straight to\u00a0you." },
+  { lead: "Money goes straight to you.", text: "Customers pay into your own Yoco or Paystack account, never through\u00a0us." },
+  { lead: "You can step in.", text: "Paid in cash or by bank transfer? Tap Mark paid and the reminders stop. Need to give someone more time? Pause their\u00a0reminders." },
+  { lead: "Sent in your business name.", text: "Reminders come from a separate WhatsApp number. Replies come to\u00a0you." },
+  { lead: "No app to install.", text: "Add an invoice on your phone in about a\u00a0minute." },
 ];
 
 /*
@@ -71,6 +68,7 @@ const r = (v: number) => "R" + Math.round(v).toLocaleString("en-US");
 
 const HEADER = 56; // the /try header
 const GAP = 16; // how far under the header a block lands when the page scrolls to it
+const CARD_AIR = 10; // the least room between the header and the step card's top when the card is parked under it
 
 /* ---------------- phones: the one rule for every scroll the page makes by itself
    1. A target that's on screen doesn't move under a thumb: each caller scrolls in the same frame as the change that
@@ -173,9 +171,9 @@ function settle(want: number, root: Element | null, hard: Box[] = [], soft: Box[
   const [hardLo, hardHi] = [lo, hi];
   const [sl, sh] = keep(soft, lo, hi);
   if (sl <= sh) [lo, hi] = [sl, sh];
-  /* the nearest place (moving down past what's cut first, then up) where the header's edge cuts none of bs */
-  const clear = (bs: Box[], a: number, z: number, nearest: boolean): number | null => {
-    const x = Math.round(Math.min(Math.max(want, a), z));
+  /* the nearest place to `from` (moving down past what's cut first, then up) where the header's edge cuts none of bs */
+  const clear = (bs: Box[], a: number, z: number, nearest: boolean, from = want): number | null => {
+    const x = Math.round(Math.min(Math.max(from, a), z));
     const cut = (v: number) => bs.find((g) => g.top - HEADER + 0.5 < v && v < g.bottom - HEADER - 0.5);
     let g: Box | undefined;
     let d = x;
@@ -190,13 +188,17 @@ function settle(want: number, root: Element | null, hard: Box[] = [], soft: Box[
   const bands = textBands(root);
   /* the step card is one block: the edge lands above it, below it, or in the gap between its step label and its
      task line, never inside it (6 px above Next, say). That comes before keeping the soft boxes on screen; if
-     there's no such place, the edge only keeps off text, as everywhere else. */
+     there's no such place, the edge only keeps off text, as everywhere else. When the soft boxes can't all be on
+     screen, the search starts from as close to them as the hard boxes allow (the thank-you's first line, say),
+     rather than giving them up. */
   const card = cardBlocks(root);
   const all = card.length ? [...bands, ...card] : null;
-  return (all && (clear(all, lo, hi, true) ?? clear(all, hardLo, hardHi, true))) ?? clear(bands, lo, hi, false) ?? Math.round(Math.min(Math.max(want, lo), hi));
+  const toward = sl <= sh ? want : Math.min(sl, hardHi);
+  return (all && (clear(all, lo, hi, true) ?? clear(all, hardLo, hardHi, true, toward))) ?? clear(bands, lo, hi, false) ?? Math.round(Math.min(Math.max(want, lo), hi));
 }
-/* the step card (phones) as two solid blocks: from its top to its step label's last line, and from its task line's
-   first line to its bottom (the gap between the two is the one place inside it the header's edge may land) */
+/* the step card (phones) as two solid blocks: from 10 px above its top to its step label's last line (the header never
+   sits flush on the card), and from its task line's first line to its bottom (the gap between the two is the one
+   place inside it the header's edge may land) */
 function cardBlocks(root: Element | null): Box[] {
   const card = root?.querySelector("[data-stepbar]");
   const label = card?.querySelector("[data-steplabel]");
@@ -216,7 +218,7 @@ function cardBlocks(root: Element | null): Box[] {
   const t = lines(task);
   if (!l || !t || c.height < 2) return [];
   return [
-    { top: c.top, bottom: l.bottom },
+    { top: c.top - CARD_AIR, bottom: l.bottom },
     { top: Math.max(l.bottom, t.top - 2), bottom: c.bottom },
   ];
 }
@@ -227,6 +229,16 @@ const resting = (el: Element | null | undefined): Box | undefined => {
   const r = el.getBoundingClientRect();
   const lift = liftOf(el);
   return { top: r.top - lift, bottom: r.bottom - lift };
+};
+
+/* the small viewport height (browser bars shown): steady while Safari's bars come and go */
+const svh = () => {
+  const d = document.createElement("div");
+  d.style.cssText = "position:fixed;top:0;left:0;width:1px;height:100svh;visibility:hidden;pointer-events:none";
+  document.body.appendChild(d);
+  const h = d.offsetHeight || window.innerHeight;
+  d.remove();
+  return h;
 };
 
 const AMOUNT = 6200;
@@ -261,15 +273,21 @@ type Copy = { tab: string; task: string; doneText: string; why: string; target: 
 /* keeps the last two words of a line together, so no line ends on one lonely word */
 const nb = (t: string) => t.replace(/ (\S+)$/, "\u00a0$1");
 const glue = (c: Copy): Copy => ({ ...c, task: nb(c.task), doneText: nb(c.doneText), why: nb(c.why) });
-/* a "\n" in a line is a break on wide screens and a space on phones */
-const flat = (t: string) => t.replace(/\n/g, " ");
+/* a "\n" in a line is a break on wide screens and a space on phones; [[...]] marks words a phone under 360 px leaves out */
+const flat = (t: string) => t.replace(/\n/g, " ").replace(/\[\[|\]\]/g, "");
+/* one span (only when there's something to leave out): the task line is a flex column, where each bare text node
+   would be a line of its own */
+const narrow = (t: string) =>
+  t.includes("[[") ? <span>{t.split(/\[\[|\]\]/).map((part, i) => (i % 2 ? <span key={i} className="max-[359px]:hidden">{part}</span> : part))}</span> : t;
 const copy = (n: string, banner: boolean, sheet: boolean, marked = false): Record<K, Copy> => {
   const C: Record<K, Copy> = {
     1: {
       tab: "Reminder",
-      task: "This went out by itself. Tap Pay invoice, as your customer would.",
+      /* [[...]]: left out on phones under 360 px, where it would take the step card to three lines */
+      task: "This [[WhatsApp ]]went out by itself. Tap Pay invoice, as your customer would.",
       doneText: "The checkout opened.",
-      why: "No awkward calls, nothing to remember. It goes out every week until the invoice is paid.",
+      /* "every week until they pay" is the intro's line, and the earlier weeks' reminders show it in the thread */
+      why: "No awkward calls, and nothing for you to remember.",
       target: "payInvoice",
     },
     2: {
@@ -385,9 +403,11 @@ function Tip({ show, down, dark }: { show: boolean; down: boolean; dark: boolean
     </motion.span>
   );
 }
-/* the ring is its own layer over the target, so nothing next to it can paint over it */
+/* the ring is its own layer over the target, so nothing next to it can paint over it. It is also the keyboard
+   focus ring of the button in its Tap (that button draws no outline of its own), so a chip jump that focuses the
+   button shows one ring, not an outline inside the hint ring. */
 const Ring = ({ on, className }: { on: boolean; className: string }) => (
-  <span aria-hidden className={`pointer-events-none absolute z-10 border-2 transition-colors duration-300 ${className} ${on ? "border-[#101828]" : "border-transparent"}`} />
+  <span aria-hidden className={`pointer-events-none absolute z-10 border-2 transition-colors duration-300 group-has-[:focus-visible]/tap:border-[#101828] ${className} ${on ? "border-[#101828]" : "border-transparent"}`} />
 );
 
 /* at: where the fingertip lands, the target's centre unless a button's words would be under it */
@@ -403,7 +423,7 @@ function Finger({ id, tap, dark = false, at = "left-1/2" }: { id: Target; tap: T
 const pressed = (tap: TapState, id: Target) => tap?.k === id && tap.down;
 function Tap({ id, hl, tap, children, className = "", ring, dark = false, at }: { id: Target; hl: Target | null; tap: TapState; children: ReactNode; className?: string; ring?: string; dark?: boolean; at?: string }) {
   return (
-    <div data-tap={id} className={`relative transition-transform duration-150 ease-out ${pressed(tap, id) ? "scale-[0.98]" : ""} ${className}`}>
+    <div data-tap={id} className={`group/tap relative transition-transform duration-150 ease-out ${pressed(tap, id) ? "scale-[0.98]" : ""} ${className}`}>
       {children}
       {ring && <Ring on={hl === id} className={ring} />}
       <Finger id={id} tap={tap} dark={dark} at={at} />
@@ -439,25 +459,18 @@ function Bubble({ children, time, reduce, delay = 0, tail = false, footer, recei
 }
 
 /* the date chip WhatsApp puts over each day's messages */
-const DayChip = ({ children, sticky = false }: { children: ReactNode; sticky?: boolean }) => (
-  <span className={`${sticky ? "sticky top-2 z-10" : ""} self-center h-[22px] inline-flex items-center rounded-[7px] bg-white px-2.5 text-[11.5px] font-medium text-[#54656F] shadow-[0_1px_0.5px_rgba(11,20,26,0.1)]`}>{children}</span>
+const DayChip = ({ children }: { children: ReactNode }) => (
+  <span className={`self-center h-[22px] inline-flex items-center rounded-[7px] bg-white px-2.5 text-[11.5px] font-medium text-[#54656F] shadow-[0_1px_0.5px_rgba(11,20,26,0.1)]`}>{children}</span>
 );
 /* the reminder's button, attached to the bubble: a 1 px divider on top, the bubble's radius only at the bottom */
 const PAY_BTN = "relative w-full h-11 border-t border-[#E9EDEF] flex items-center justify-center gap-1.5 text-[14.5px] font-medium text-[#027EB5] rounded-b-[10px]";
 
 function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice }: { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; safe: boolean; fixed: boolean; intro: boolean; onPayInvoice: () => void }) {
   const dates = useContext(DatesCtx);
-  /* phones: today's messages only, newest at the bottom, with the date chip pinned at the top (last week's reminder
-     above today's read as a double send without its date; the invoice's history at 4b shows "every week").
-     The tall phone: the earlier weeks' reminders sit above today's, each under its date, the oldest cut off under
-     the chat header. */
-  const scroller = useRef<HTMLDivElement>(null);
-  const count = s.msgs.length;
-  /* before paint, so the page's own scroll at 3b sees the thank-you where it will rest */
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (el && !fixed) el.scrollTop = el.scrollHeight;
-  }, [count, fixed]);
+  /* the thread is cut at the top, the way WhatsApp opens a chat: the newest message always sits on the bottom (the
+     thank-you at 3b too), and the earlier weeks' reminders, each under its date, run up under the chat header
+     ("every week"). On phones they hang above today's messages and add nothing to the phone's height: they show only
+     where the screen has room for them. */
   const text = (
     <>
       Hi {n}, a friendly reminder from {b}: invoice 0527 for R6,200 is still unpaid. Pay securely with the button below. Already paid? Please ignore{"\u00a0"}this.
@@ -481,19 +494,17 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
         </span>
       </div>
 
-      <div ref={scroller} className={`flex-1 min-h-0 bg-[#EFEAE2] ${fixed ? "overflow-hidden flex flex-col justify-end" : "overflow-y-auto overscroll-contain [scrollbar-width:none]"}`}>
-        <div className={`${fixed ? "shrink-0" : "min-h-full"} flex flex-col justify-end gap-1.5 px-2.5 pt-1 pb-2.5`}>
-          {fixed && (
-            <div aria-hidden className="flex flex-col gap-1.5">
-              {[dates.wk2, dates.wk1].map((d) => (
-                <div key={d} className="flex flex-col gap-1.5 pt-1">
-                  <DayChip>{d}</DayChip>
-                  <Bubble time="09:00" reduce tail footer={<div className={PAY_BTN}><Ext />Pay invoice</div>}>{text}</Bubble>
-                </div>
-              ))}
-            </div>
-          )}
-          <DayChip sticky={!fixed}>Today</DayChip>
+      <div className="flex-1 min-h-0 bg-[#EFEAE2] overflow-hidden flex flex-col justify-end">
+        <div className="relative shrink-0 flex flex-col justify-end gap-1.5 px-2.5 pt-1 pb-2.5">
+          <div aria-hidden className={`flex flex-col gap-1.5 ${fixed ? "" : "absolute inset-x-2.5 bottom-full pb-0.5"}`}>
+            {[dates.wk2, dates.wk1].map((d) => (
+              <div key={d} className="flex flex-col gap-1.5 pt-1">
+                <DayChip>{d}</DayChip>
+                <Bubble time="09:00" reduce tail footer={<div className={PAY_BTN}><Ext />Pay invoice</div>}>{text}</Bubble>
+              </div>
+            ))}
+          </div>
+          <DayChip>Today</DayChip>
           {s.msgs.includes("reminder") && (
             <Bubble
               time="09:00"
@@ -505,7 +516,7 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
                   <button
                     type="button"
                     onClick={onPayInvoice}
-                    className={`${PAY_BTN} cursor-pointer after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[4px_4px_9px_9px] after:border-2 after:transition-colors after:duration-300 after:content-[''] ${ringOn ? "after:border-[#101828]" : "after:border-transparent"}`}
+                    className={`${PAY_BTN} cursor-pointer outline-none focus-visible:after:border-[#101828] after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[4px_4px_9px_9px] after:border-2 after:transition-colors after:duration-300 after:content-[''] ${ringOn ? "after:border-[#101828]" : "after:border-transparent"}`}
                   >
                     <Ext />
                     Pay invoice
@@ -573,11 +584,11 @@ function PaySheet({ b, n, s, hl, tap, reduce, safe, payRef, doneRef, onPay, onDo
       {/* the in-app browser bar: Done sits 16 px in, with a 44 px target and its ring kept inside the page */}
       <div className="shrink-0 h-14 px-4 grid grid-cols-[1fr_auto_1fr] items-center bg-[#F9F9F9] border-b border-black/[0.07]">
         <Tap id="done" hl={hl} tap={tap} className="justify-self-start -ml-2" ring="-inset-[2px] rounded-[10px]">
-          <button ref={doneRef} type="button" onClick={onDone} className="h-11 min-w-11 px-2 rounded-[8px] text-[16px] font-semibold text-[#0064D2] cursor-pointer">
+          <button ref={doneRef} type="button" onClick={onDone} className="h-11 min-w-11 px-2 max-[359px]:px-1.5 rounded-[8px] text-[16px] font-semibold text-[#0064D2] cursor-pointer outline-none">
             Done
           </button>
         </Tap>
-        <span className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[#101828] whitespace-nowrap">
+        <span className="flex items-center gap-1.5 max-[359px]:gap-1 text-[13.5px] max-[359px]:text-[12.5px] font-semibold text-[#101828] whitespace-nowrap">
           <Lock />
           Secure checkout
         </span>
@@ -600,15 +611,15 @@ function PaySheet({ b, n, s, hl, tap, reduce, safe, payRef, doneRef, onPay, onDo
               <div className={`${row} items-center`}><span className="text-[#475467]">Paid with</span><span className="leading-[28px] text-[#101828] font-medium">{via}</span></div>
             ) : (
               <div className={`${row} items-center`}>
-                <span className="text-[#475467]">Pay with</span>
-                <span role="group" aria-label="Pay with" className="inline-flex shrink-0 rounded-[8px] bg-[#EEEEF2] p-[2px] text-[12.5px] leading-[24px] font-semibold">
+                <span className="text-[#475467] whitespace-nowrap">Pay with</span>
+                <span role="group" aria-label="Pay with" className="inline-flex shrink-0 rounded-[8px] bg-[#EEEEF2] p-[2px] text-[12.5px] leading-[24px] font-semibold whitespace-nowrap">
                   {(["Card", "Instant EFT"] as const).map((v) => (
                     <button
                       key={v}
                       type="button"
                       aria-pressed={via === v}
                       onClick={() => setVia(v)}
-                      className={`relative rounded-[6px] px-2.5 cursor-pointer transition-colors duration-200 before:absolute before:inset-x-0 before:-inset-y-[9px] before:content-[''] ${via === v ? "bg-white text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.12)]" : "text-[#475467]"}`}
+                      className={`relative rounded-[6px] px-2.5 max-[359px]:px-2 cursor-pointer transition-colors duration-200 before:absolute before:inset-x-0 before:-inset-y-[9px] before:content-[''] ${via === v ? "bg-white text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.12)]" : "text-[#475467]"}`}
                     >
                       {v}
                     </button>
@@ -625,7 +636,7 @@ function PaySheet({ b, n, s, hl, tap, reduce, safe, payRef, doneRef, onPay, onDo
               type="button"
               onClick={onPay}
               disabled={s.paid}
-              className={`w-full h-[50px] rounded-[12px] font-bold text-[16px] flex items-center justify-center gap-2 transition-colors duration-300 ${s.paid ? "bg-[#EAF8E6] text-[#1D6B2B] cursor-default" : `${pressed(tap, "pay") ? "bg-[#1D2939]" : "bg-[#101828]"} text-white cursor-pointer`}`}
+              className={`w-full h-[50px] rounded-[12px] outline-none font-bold text-[16px] flex items-center justify-center gap-2 transition-colors duration-300 ${s.paid ? "bg-[#EAF8E6] text-[#1D6B2B] cursor-default" : `${pressed(tap, "pay") ? "bg-[#1D2939]" : "bg-[#101828]"} text-white cursor-pointer`}`}
             >
               <AnimatePresence mode="wait" initial={false}>
                 {s.paid ? (
@@ -676,7 +687,7 @@ const PaidChip = () => (
 
 /* one row in a grouped list: white, hairline between rows, the group's corners on its first and last row.
    The amount column is as tall as the name column and starts at its top, so every amount lines up with its name. */
-function RowBody({ row, onMark, markLook = false }: { row: Row; onMark?: () => void; markLook?: boolean }) {
+function RowBody({ row, onMark, markLook = false }: { row: Row; onMark?: (key: boolean) => void; markLook?: boolean }) {
   return (
     <>
       <span className="min-w-0 flex-1">
@@ -698,7 +709,7 @@ function RowBody({ row, onMark, markLook = false }: { row: Row; onMark?: () => v
           <PaidChip />
         ) : row.mark && onMark ? (
           /* the owner's own button for cash and bank transfers: a 44 px target around the words */
-          <button type="button" onClick={onMark} aria-label={`Mark ${row.who} paid`} className="relative mt-0.5 block text-[12px] leading-4 font-semibold text-[#0064D2] whitespace-nowrap cursor-pointer before:absolute before:-inset-x-3 before:-inset-y-[14px] before:content-['']">
+          <button type="button" onClick={(e) => onMark(e.detail === 0)} aria-label={`Mark ${row.who} paid`} className="relative mt-0.5 block text-[12px] leading-4 font-semibold text-[#0064D2] whitespace-nowrap cursor-pointer before:absolute before:-inset-x-3 before:-inset-y-[14px] before:content-['']">
             Mark paid
           </button>
         ) : markLook ? (
@@ -714,7 +725,7 @@ const Hairline = ({ show }: { show: boolean }) => (show ? <span aria-hidden clas
 
 /* focusable: a row just marked paid, which focus follows to Paid. Its keyboard ring is the tap ring's: 2 px ink,
    3 px inside the row, 9 px corners, so the row's own corners never change */
-function ListRow({ row, first, last, reduce, onMark, focusable = false, onKeyFocus }: { row: Row; first: boolean; last: boolean; reduce: boolean; onMark?: () => void; focusable?: boolean; onKeyFocus?: (on: boolean) => void }) {
+function ListRow({ row, first, last, reduce, onMark, focusable = false, onKeyFocus }: { row: Row; first: boolean; last: boolean; reduce: boolean; onMark?: (key: boolean) => void; focusable?: boolean; onKeyFocus?: (on: boolean) => void }) {
   return (
     <motion.div
       tabIndex={focusable ? -1 : undefined}
@@ -738,7 +749,7 @@ const SectionHead = ({ children, reduce }: { children: ReactNode; reduce: boolea
   </motion.p>
 );
 
-function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }: { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; fixed: boolean; onRow: () => void; onClose: () => void; onMark: (id: Mk) => void }) {
+function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, cap, onRow, onClose, onMark }: { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; fixed: boolean; cap: { max: number; trim: boolean } | null; onRow: () => void; onClose: () => void; onMark: (id: Mk) => void }) {
   const job = useContext(JobCtx);
   const dates = useContext(DatesCtx);
   const mine: Row = s.moved
@@ -757,14 +768,21 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
   const owed = owedFor(s.moved, s.marked);
   /* the next reminders go to everyone still owing: Tanya drops off as she moves to Paid, each row as it's marked paid */
   const nextFor = [s.moved ? "" : n, ...waiting.map((w) => w.who)].filter(Boolean).join(", ");
-  /* after Mark paid, focus follows that row to Paid (only when it was just tapped, not when a step opens marked) */
+  /* after Mark paid from the keyboard, focus follows that row to Paid (only when it was just pressed, not when a step
+     opens marked). A tap leaves focus alone: the ink ring is for "tap here" only, so it never lands on Thandi. */
   const listRef = useRef<HTMLDivElement>(null);
   const wasMarked = useRef(s.marked);
+  const markKey = useRef(false);
+  const mark = (id: Mk, key: boolean) => {
+    markKey.current = key;
+    onMark(id);
+  };
   const [rowKey, setRowKey] = useState(false); // a marked row has keyboard focus: Tanya's ring steps aside
   useEffect(() => {
     const fresh = s.marked.find((id) => !wasMarked.current.includes(id));
     wasMarked.current = s.marked;
-    if (!fresh) return;
+    if (!fresh || !markKey.current) return;
+    markKey.current = false;
     const t = setTimeout(() => listRef.current?.querySelector<HTMLElement>(`[data-row="${fresh}"]`)?.focus({ preventScroll: true }), 60);
     return () => clearTimeout(t);
   }, [s.marked]);
@@ -829,14 +847,14 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
   ] as const;
 
   return (
-    <div className={`relative flex flex-col bg-[#F2F2F7] text-[#101828] ${fixed ? "h-full" : ""}`}>
+    <div className={`relative flex flex-col bg-[#F2F2F7] text-[#101828] ${fixed ? "h-full" : ""}`} style={cap ? { maxHeight: cap.max } : undefined}>
       <div inert={s.detail} className="flex-1 min-h-0 flex flex-col">
         <div className="shrink-0 bg-white">
           <div className="h-[48px] px-10 flex flex-col items-center justify-center">
             <p className="text-[16px] font-semibold leading-tight">Invoices</p>
             <p className="max-w-full text-[11.5px] text-[#475467] leading-tight mt-0.5 truncate">{b}</p>
           </div>
-          <div className="h-[56px] px-4 flex items-center justify-between gap-3 border-b border-[#E4E4E8]">
+          <div className={`${cap?.trim ? "h-[40px]" : "h-[56px]"} px-4 flex items-center justify-between gap-3 border-b border-[#E4E4E8]`}>
             <span className="text-[13px] text-[#475467]">Owed to you</span>
             <span className="text-[24px] font-extrabold tracking-[-0.02em] leading-none"><Owed value={owed} reduce={reduce} /></span>
           </div>
@@ -845,7 +863,7 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
           <div ref={listRef} className={`flex-1 min-h-0 overflow-hidden ${fixed ? "pb-3" : "pb-[34px]"}`}>
             <SectionHead reduce={reduce}>Still to pay</SectionHead>
             {!s.moved && mineRow(true, waiting.length === 0)}
-            {waiting.map((w, i) => <ListRow key={w.id} row={w} first={s.moved && i === 0} last={i === waiting.length - 1} reduce={reduce} onMark={() => onMark(w.id as Mk)} />)}
+            {waiting.map((w, i) => <ListRow key={w.id} row={w} first={s.moved && i === 0} last={i === waiting.length - 1} reduce={reduce} onMark={(key) => mark(w.id as Mk, key)} />)}
             {/* everyone has paid: the section says so instead of standing empty */}
             {s.moved && waiting.length === 0 && (
               <motion.p layout={reduce ? false : "position"} className="mx-3 h-[56px] bg-white rounded-[12px] px-3.5 flex items-center text-[14px] text-[#475467]">
@@ -881,14 +899,15 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
             animate={{ y: 0 }}
             exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { y: "105%", transition: { duration: 0.28, ease: "easeInOut" } }}
             transition={{ duration: 0.38, ease: EASE }}
-            className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[14px] bg-white ${fixed ? "top-[252px]" : "max-h-[calc(100%-104px)]"}`}
+            className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[14px] bg-white ${cap ? "max-h-[calc(100%-48px)]" : "max-h-[calc(100%-104px)]"}`}
           >
-            {/* phones: as tall as what's in it, from the bottom up (no empty white under the last row) */}
-            <div className={`${fixed ? "flex-1" : ""} min-h-0 overflow-y-auto px-4 pt-1.5 pb-[40px]`}>
+            {/* as tall as what's in it, from the bottom up (no empty white under the last row), on every layout; on a
+                phone cut short (cap) it may cover the "Owed to you" row (under the scrim anyway) */}
+            <div className="min-h-0 overflow-y-auto px-4 pt-1.5 pb-[40px]">
               <div className="flex items-start justify-between gap-3">
                 <span className="min-w-0">
                   <span ref={headRef} tabIndex={-1} className="block text-[16px] font-bold truncate outline-none">{n}</span>
-                  <span className="block text-[12.5px] text-[#475467] mt-0.5 [overflow-wrap:anywhere]">Invoice 0527 · {job}</span>
+                  <span className="block text-[12.5px] text-[#475467] mt-0.5 [overflow-wrap:anywhere]"><span className="max-[339px]:hidden">Invoice </span>0527 · {job}</span>
                 </span>
                 <span className="shrink-0 text-[18px] font-extrabold tabular-nums">R6,200</span>
               </div>
@@ -925,8 +944,8 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, onRow, onClose, onMark }
 
 /* ------------------------------------------------------------------ the screen: customer's chat or your phone */
 /* fixed: the screen fills a set height (the tall phone). Otherwise it is as tall as what's on it (the phone layout). */
-type ScreenProps = { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; safe: boolean; fixed: boolean; intro: boolean; payRef: RefObject<HTMLButtonElement | null>; doneRef: RefObject<HTMLButtonElement | null>; act: (t: Target | "close" | "mark", id?: Mk) => void };
-function Screen({ b, n, s, hl, tap, reduce, safe, fixed, intro, payRef, doneRef, act }: ScreenProps) {
+type ScreenProps = { b: string; n: string; s: S; hl: Target | null; tap: TapState; reduce: boolean; safe: boolean; fixed: boolean; intro: boolean; cap?: { max: number; trim: boolean } | null; payRef: RefObject<HTMLButtonElement | null>; doneRef: RefObject<HTMLButtonElement | null>; act: (t: Target | "close" | "mark", id?: Mk) => void };
+function Screen({ b, n, s, hl, tap, reduce, safe, fixed, intro, cap = null, payRef, doneRef, act }: ScreenProps) {
   const swap = {
     initial: reduce ? false : { opacity: 0, y: 14 },
     animate: { opacity: 1, y: 0 },
@@ -934,15 +953,17 @@ function Screen({ b, n, s, hl, tap, reduce, safe, fixed, intro, payRef, doneRef,
     transition: { duration: 0.34, ease: EASE },
   } as const;
   return (
-    /* on the tall phone the one grid row is the screen's height, never its content's (the chat has more in it than fits) */
-    <div className={`${fixed ? "absolute inset-0 grid-rows-[minmax(0,1fr)]" : "relative flex-1"} grid`} style={{ fontFamily: SYS }}>
+    /* one grid row that may be shorter than what's in it: on the tall phone it's the screen's height (the chat has more
+       in it than fits); on phones it's the content's, unless the screen is held shorter (3b), when the chat's thread
+       is cut at the top */
+    <div className={`${fixed ? "absolute inset-0" : "relative flex-1 min-h-0"} grid grid-rows-[minmax(0,1fr)]`} style={{ fontFamily: SYS }}>
       <AnimatePresence mode="wait" initial={false}>
         {s.owner ? (
           <motion.div key="owner" {...swap} data-screen="owner" className="[grid-area:1/1] relative min-w-0 min-h-0">
-            <OwnerScreen b={b} n={n} s={s} hl={hl} tap={tap} reduce={reduce} fixed={fixed} onRow={() => act("row")} onClose={() => act("close")} onMark={(id) => act("mark", id)} />
+            <OwnerScreen b={b} n={n} s={s} hl={hl} tap={tap} reduce={reduce} fixed={fixed} cap={cap} onRow={() => act("row")} onClose={() => act("close")} onMark={(id) => act("mark", id)} />
           </motion.div>
         ) : (
-          <motion.div key="chat" {...swap} className={`[grid-area:1/1] relative min-w-0 min-h-0 grid ${fixed ? "grid-rows-[minmax(0,1fr)]" : ""}`}>
+          <motion.div key="chat" {...swap} className="[grid-area:1/1] relative min-w-0 min-h-0 grid grid-rows-[minmax(0,1fr)]">
             <div inert={s.sheet} className="[grid-area:1/1] min-w-0 min-h-0">
               <ChatScreen b={b} n={n} s={s} hl={hl} tap={tap} reduce={reduce} safe={safe} fixed={fixed} intro={intro} onPayInvoice={() => act("payInvoice")} />
             </div>
@@ -991,10 +1012,12 @@ const ScreenEdge = () => <span aria-hidden className="pointer-events-none absolu
 const PHONE_W = 316;
 const PHONE_H = 664;
 const STATUS_H = 46;
-/* phones (below md): the screen is at least this tall: to 28 px above the bottom of the first screen (the frame's
-   12 px, then 16 px of page), at most 528 px. --fill-top is where the screen starts on the page at step 1. Your
-   phone's list is taller than that anyway, so the phone keeps its shape from the reminder to the thank-you. */
-const FILL = "max-md:min-h-[min(528px,calc(100svh_-_var(--fill-top)_-_28px))]";
+/* phones (below md): your customer's screen is one height from the reminder to the thank-you: as tall as the checkout
+   (528 px at most), unless that would put Pay invoice (96 px above the screen's bottom) less than 16 px above the
+   bottom of the first screen; then as tall as that allows (and never shorter than the reminder needs). The earlier
+   weeks' reminders fill the room above today's. --fill-top is where the screen starts on the page at step 1. At 3b
+   the screen is held at the height it had at step 1 (the thank-you pushes the thread up under the chat header). */
+const FILL = "max-md:min-h-[min(528px,calc(100svh_-_var(--fill-top)_+_80px))]";
 const FILL_JS = `(function(){var w=document.currentScript&&document.currentScript.previousElementSibling,e=w&&w.querySelector("[data-fill]");if(e)w.style.setProperty("--fill-top",Math.round(e.getBoundingClientRect().top+scrollY)+"px")})()`;
 
 /* the status bar takes the colour of the app bar under it, and dims with the scrim */
@@ -1019,7 +1042,7 @@ function Device({ s, children, time }: { s: S; children: ReactNode; time: string
 /* the slim status bar on the phone-layout screen, so the clock still reads 09:00 -> 09:04 -> 09:05 */
 function MiniStatus({ s, time }: { s: S; time: string }) {
   return (
-    <div aria-hidden className="relative h-5 px-[26px] flex items-center justify-between text-[11px] font-semibold text-[#0B0C0E] tabular-nums transition-colors duration-300" style={{ background: statusBg(s), fontFamily: SYS }}>
+    <div aria-hidden data-ministatus className="relative h-5 px-[26px] flex items-center justify-between text-[11px] font-semibold text-[#0B0C0E] tabular-nums transition-colors duration-300" style={{ background: statusBg(s), fontFamily: SYS }}>
       <span>{time}</span>
       <span className="flex items-center gap-[5px]" style={{ fontSize: 10 }}>
         <Bars c="#0B0C0E" />
@@ -1086,6 +1109,9 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const payRef = useRef<HTMLButtonElement>(null);
   const doneRef = useRef<HTMLButtonElement>(null);
   const [measureRef, contentH] = useContentHeight();
+  /* the customer's screen at step 1, which 3b keeps (FILL) */
+  const [custH, setCustH] = useState<number | null>(null);
+  if (contentH && s.step === 1 && !s.sheet && !s.owner && contentH !== custH) setCustH(contentH);
   const fillRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { sRef.current = s; }); // before the bar's observer reads it (same frame)
   useEffect(() => {
@@ -1221,6 +1247,44 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
      then the fingertip lands on it, presses, and the real action runs on the lift */
   /* phones: every scroll the page makes by itself goes through settle() (top of the file) */
   const mainRef = useRef<HTMLElement>(null);
+  /* phones, steps 4 and 5: the most your phone's screen may be, so the step card (parked CARD_AIR under the header,
+     at its 4b height with Next), the phone and the detail's last row fit one screen. Never under 360 px of screen;
+     a phone that fits anyway keeps its own height. The list under it is cut off, as in a real app; the detail still
+     sits on the bottom at its own height. trim: under 700 px the "Owed to you" row is 16 px shorter. */
+  const [ownerCap, setOwnerCap] = useState<{ max: number; trim: boolean } | null>(null);
+  const ownerFits = useRef(false);
+  const sizeOwner = () => {
+    const bar = barRef.current;
+    const fill = document.querySelector<HTMLElement>("[data-fill]");
+    const status = fill?.querySelector<HTMLElement>("[data-ministatus]");
+    const task = bar?.querySelector<HTMLElement>("[data-steptask]");
+    if (!bar || !fill || !status || !task) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    /* the card at 4b: the success line in place of the task line, and Next's row (mt-2.5 + h-11) under it */
+    const m = bar.querySelector<HTMLElement>("[data-done-measure]");
+    const card = m ? bar.offsetHeight - task.offsetHeight + Math.max(Math.ceil(2.8 * 15), m.scrollHeight) + 3.375 * rem : bar.offsetHeight;
+    const gap = fill.getBoundingClientRect().top + status.offsetHeight - bar.getBoundingClientRect().bottom;
+    const vh = svh();
+    /* 16: the frame's own 12 px under the screen, and 4 px of page */
+    const room = Math.floor(vh - HEADER - CARD_AIR - card - gap - 16);
+    const max = Math.max(360 - status.offsetHeight, room);
+    /* a short window where the whole phone fits under the parked card at step 4 (Next's row only comes at 4b): step 4
+       parks the moment Next is tapped (see place). Taller windows (the phone isn't capped there) and the smallest
+       ones (the card's top goes under the header there) still park as the list is drawn. */
+    ownerFits.current = room + 3.375 * rem >= max && vh < 760;
+    setOwnerCap({ max, trim: vh < 700 });
+  };
+  useEffect(() => {
+    if (wide || play || !s.owner) return;
+    let w = window.innerWidth;
+    const on = () => {
+      if (window.innerWidth === w) return;
+      w = window.innerWidth;
+      sizeOwner();
+    };
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, [wide, play, s.owner]);
   /* phones: the page is never shorter than where it's scrolled to needs. Otherwise, scrolled to the bottom, a sheet
      closing or Next going (the phone or the bar getting shorter) would pull the page up by itself (the browser
      clamps the scroll), moving what's on screen and landing the header's edge anywhere. The spare room goes as the
@@ -1424,8 +1488,10 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   }, [wide, play]);
 
   /* phones: where the customer's screen starts at step 1 (FILL). Measured again when the width changes, and once the
-     web fonts are in if nobody has scrolled or tapped yet (the headline may wrap differently in its own font):
-     then the screen grows by what the text above it shrank, and the messages at its bottom don't move. */
+     web fonts are in if nothing has been tapped yet (the headline may wrap differently in its own font): then the
+     screen grows by what the text above it shrank, and the messages at its bottom (Pay invoice) don't move. Not
+     when the page is scrolled and the browser's scroll anchoring is on: that already holds them still. Safari has
+     none, and Chrome's is off once the person has touched the page. */
   useLayoutEffect(() => {
     const w = fillRef.current;
     if (!w || wide || play) return;
@@ -1444,7 +1510,8 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     window.addEventListener("resize", onResize);
     let live = true;
     document.fonts.ready.then(() => {
-      if (live && window.scrollY === 0 && first()) measure();
+      const anchored = CSS.supports("overflow-anchor", "auto") && document.documentElement.style.overflowAnchor !== "none";
+      if (live && first() && (window.scrollY === 0 || !anchored)) measure();
     });
     return () => {
       live = false;
@@ -1476,12 +1543,28 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
       /* where it will rest: the checkout may still be rising, the invoice list still entering 14 px low */
       const r0 = resting(el0);
       if (!r0) return;
-      const dy = aimBy(step === 4 ? { top: r0.top - 56, bottom: r0.top } : r0);
-      if (dy) scrollBy(dy, [step === 4 ? { top: r0.top - 56, bottom: r0.top } : r0], [], true);
+      if (step === 4) {
+        /* step 4 parks the step card CARD_AIR under the header (your phone is sized for that, see sizeOwner), so the
+           card, Next when it comes, the phone and the detail fit one screen; the spot the invoice lands on has to be
+           on screen whatever that costs (on a 320 x 568 phone the card's top goes under the header) */
+        const spot = { top: r0.top - 56, bottom: r0.top };
+        const bar = barRef.current?.getBoundingClientRect();
+        if (bar) scrollBy(bar.top - HEADER - CARD_AIR, [spot], [], true);
+        return;
+      }
+      const dy = aimBy(r0);
+      if (dy) scrollBy(dy, [r0], [], true);
     };
     /* steps 2-4: the moment the target is drawn. The checkout and your phone's list both arrive after the screen
        before them has gone (from your phone back to the checkout, say), so the page has stopped before the target
        can be aimed at, rather than moving it once it's been on screen. */
+    /* step 4 on a short window where your phone fits under the parked card (every short phone but 320 x 568): park
+       in the frame Next is tapped, before your phone's list is drawn, so nothing a thumb goes for moves after it's
+       on screen. place() still runs when the list is drawn; it does nothing if the park got there. */
+    if (step === 4 && ownerFits.current) {
+      const bar = barRef.current?.getBoundingClientRect();
+      if (bar) scrollBy(bar.top - HEADER - CARD_AIR, [], [], true);
+    }
     if (step >= 2 && step <= 4) {
       const sel = step === 4 ? '[data-screen="owner"] [data-row]' : `[data-tap="${copy("", false, false)[step as K].target}"]`;
       let n = 0;
@@ -1498,12 +1581,10 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.step, play, wide, reduce]);
 
-  /* phones, 4b: when the invoice detail closes, Next is the thing to tap. If it isn't on screen (the bar went up
-     under the header while the person scrolled to the phone), the page brings it just on, in the same frame the
-     detail starts to close: under the fading scrim, before anything under it can be aimed at again, and with
-     Tanya's invoice still on screen. A short phone (320 x 568) can't show both with the header's edge in a gap
-     (above the card, or between its step label and its task line): there her invoice stays where it is, on screen,
-     and Next is a short scroll up. */
+  /* phones, 4b: when the invoice detail closes, Next is the only way on, so it's always brought on if it isn't (the
+     bar went up under the header while the person scrolled to the phone): in the same frame the detail starts to
+     close, under the fading scrim, before anything under it can be aimed at again. Tanya's name line (she's just
+     been seen in full) stays on screen when there's room. */
   const hadDetail = useRef(false);
   useLayoutEffect(() => {
     const was = hadDetail.current;
@@ -1513,9 +1594,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     if (!nx || (nx.top >= HEADER && nx.bottom <= window.innerHeight)) return;
     const want = nx.top < HEADER ? nx.top - HEADER - 8 : nx.bottom - window.innerHeight + 16;
     const row = document.querySelector('[data-tap="row"]')?.getBoundingClientRect();
-    const by = settle(want, mainRef.current, [nx], row ? [row] : []);
-    if (!row || (row.top - by >= HEADER && row.bottom - by <= window.innerHeight)) move(by);
-    else scrollBy(0, [row], [nx]);
+    move(settle(want, mainRef.current, [nx], row ? [{ top: row.top, bottom: row.top + 30 }] : []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.detail, s.step, play, wide]);
 
@@ -1546,12 +1625,17 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
      When the target being waited for is already settled on screen, holding still is all that happens (no nudge off
      a line of text: that would move it under a thumb). */
   const barH = useRef(0);
+  const ownerFrom = useRef(false);
   useLayoutEffect(() => {
     const el = barRef.current;
     const h = el?.offsetHeight ?? 0;
     const was = barH.current;
     const d = h - was;
     barH.current = h;
+    /* your phone's height is set as your phone comes on (step 4, or a jump to step 5), for the rest of those steps */
+    const own = s.step >= 4;
+    if (own && !ownerFrom.current && !wide && !play) sizeOwner();
+    ownerFrom.current = own;
     if (!el || wide || play || was === 0 || d === 0) return; // was 0: the bar has only just been drawn
     const bar = el.getBoundingClientRect();
     const want = d < 0 ? Math.min(0, Math.max(d, bar.top - HEADER - GAP)) : bar.bottom - d < window.innerHeight ? d : 0;
@@ -1592,24 +1676,29 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
       if (d === 0) return;
       const bar = el.getBoundingClientRect();
       const st = sRef.current;
-      const want = bar.bottom - d < window.innerHeight ? d : 0;
+      let want = bar.bottom - d < window.innerHeight ? d : 0;
       const hard: Box[] = [];
       const soft: Box[] = [];
       if (d > 0 && st.step === 3 && st.paid) {
         const nx = nextBox();
         if (nx) hard.push(nx);
+        /* the thank-you's first line, at least: the step card says it went out */
         const rc = resting(document.querySelector("[data-receipt]"));
-        if (rc) soft.push(rc);
+        if (rc) soft.push({ top: rc.top, bottom: Math.min(rc.bottom, rc.top + 40) });
       } else if (d > 0 && st.step === 4 && st.detail) {
-        const el = document.querySelector('[role="dialog"][aria-modal="true"]');
-        const dlg = resting(el);
-        if (el && dlg) {
-          hard.push({ top: dlg.top, bottom: dlg.top + 48 });
-          /* and its last row (the thank-you) when there's room: on a 320 phone it can start below the fold */
-          const li = el.querySelector("ol li:last-child")?.getBoundingClientRect();
-          const lift = el.getBoundingClientRect().top - dlg.top;
-          if (li) soft.push({ top: li.top - lift, bottom: li.bottom - lift });
-        }
+        /* 4b: Next arrives under the success line. Step 4 parked the card under the header and sized your phone so the
+           card at this height, the phone and the detail's last row fit one screen, so the card grows and pushes the
+           phone down while the page holds still. Whatever happens, the success line and Next are on screen; then the
+           detail's top and its last row (the thank-you) when there's room (a 320 x 568 phone shows them in part). */
+        want = 0;
+        const task = el.querySelector("[data-steptask]")?.getBoundingClientRect();
+        const nx = nextBox();
+        if (task && nx) hard.push({ top: task.top, bottom: nx.bottom });
+        const dl = document.querySelector('[role="dialog"][aria-modal="true"]');
+        const dlg = resting(dl);
+        const li = resting(dl?.querySelector("ol li:last-child"));
+        if (dlg) soft.push({ top: dlg.top, bottom: dlg.top + 48 });
+        if (li) soft.push(li);
       }
       if (want || hard.length) scrollBy(want, hard, soft, false, hard.length ? undefined : liveBox());
     });
@@ -1657,7 +1746,8 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const view = still ? AT[5] : s;
   const statusTime = view.owner ? "09:05" : view.paid ? "09:04" : "09:00";
   const fit = useFit(PHONE_H, play ? 220 : 150);
-  const screen = (fixed: boolean) => <Screen b={b} n={n} s={view} hl={hl} tap={still ? null : tap} reduce={reduce} safe fixed={fixed} intro={intro} payRef={payRef} doneRef={doneRef} act={act} />;
+  const ownCap = view.owner && !play ? ownerCap : null;
+  const screen = (fixed: boolean) => <Screen b={b} n={n} s={view} hl={hl} tap={still ? null : tap} reduce={reduce} safe fixed={fixed} intro={intro} cap={fixed ? null : ownCap} payRef={payRef} doneRef={doneRef} act={act} />;
 
   /* ---------------- play layout: the phone and a caption, nothing else */
   if (play) {
@@ -1755,30 +1845,33 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     );
   };
   /* "Done" is marked by weight (and an ink tick), never by colour */
+  const doneLine = (k: K, isWide = false) => (
+    <span className="font-bold grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 items-start">
+      <Tick className="w-[0.95em] h-[0.95em] mt-[0.2em]" />
+      <span>
+        {isWide
+          ? C[k].doneText.split("\n").map((line, i) => (
+              <span key={i}>
+                {i > 0 && <br />}
+                {line}
+              </span>
+            ))
+          : flat(C[k].doneText)}
+      </span>
+    </span>
+  );
   const taskText = (k: K, isWide = false) =>
     stepDone(k) ? (
-      <span className="font-bold grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 items-start">
-        <Tick className="w-[0.95em] h-[0.95em] mt-[0.2em]" />
-        <span>
-          {isWide
-            ? C[k].doneText.split("\n").map((line, i) => (
-                <span key={i}>
-                  {i > 0 && <br />}
-                  {line}
-                </span>
-              ))
-            : flat(C[k].doneText)}
-        </span>
-      </span>
+      doneLine(k, isWide)
     ) : isWide ? (
-      C[k].task.split("\n").map((line, i) => (
+      flat(C[k].task.replace(/\n/g, "\u2028")).split("\u2028").map((line, i) => (
         <span key={i}>
           {i > 0 && <br />}
           {line}
         </span>
       ))
     ) : (
-      flat(C[k].task)
+      narrow(C[k].task.replace(/\n/g, " "))
     );
 
   const collapse = wide && s.step === 5;
@@ -1830,17 +1923,24 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                     {action(kBar) && (
                       <div className={longAction ? "[grid-area:3/1/4/3] mt-2.5 flex [&>button]:w-full" : "[grid-area:1/2] flex justify-end"}>{action(kBar)}</div>
                     )}
+                    {/* step 4: the success line it will show at 4b, unseen and 0 px tall, so your phone can be sized for the
+                        card's 4b height before it gets there (sizeOwner) */}
+                    {kBar === 4 && !longAction && (
+                      <p aria-hidden data-done-measure className="[grid-area:2/1/3/3] invisible h-0 overflow-hidden text-[15px] leading-[1.4] font-semibold [overflow-wrap:anywhere] [text-wrap:pretty]">
+                        {doneLine(4)}
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 {/* the customer's phone fills the first screen, down to 16 px above its bottom (at most 528 px of screen),
                     and keeps that shape from the reminder to the thank-you, messages at the bottom as in WhatsApp.
                     --fill-top: where the screen starts, set before the first paint (FILL_JS) and again by the page */}
-                <div ref={fillRef} suppressHydrationWarning className="mt-2 mx-auto w-full max-w-[380px]">
+                <div ref={fillRef} suppressHydrationWarning inert={s.step === 5} className="mt-2 mx-auto w-full max-w-[380px]">
                   <Whose owner={s.owner} reduce={reduce} />
                   <div className={`${FRAME} mt-2 w-full max-md:shadow-[0_10px_20px_-10px_rgba(16,24,40,0.18)]`}>
                     <div data-fill className={SCREEN} data-theme="light" style={phoneStyle}>
-                      <div ref={measureRef} className={`flex flex-col ${FILL}`}>
+                      <div ref={measureRef} className={`flex flex-col ${ownCap ? "" : FILL}`} style={custH && s.step === 3 && !s.sheet && !s.owner ? { maxHeight: custH } : undefined}>
                         <MiniStatus s={s} time={statusTime} />
                         {screen(false)}
                       </div>
@@ -1851,7 +1951,8 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                 </div>
                 <script dangerouslySetInnerHTML={{ __html: FILL_JS }} />
                 {/* at least two lines tall, so a shorter why doesn't pull the page up under a thumb at the bottom */}
-                {cur && <p className="mt-3 min-h-[3em] text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]">{C[cur].why}</p>}
+                {/* step 4 keeps three lines, so Mark paid (a shorter why) doesn't pull the page up */}
+                {cur && <p className={`mt-3 ${cur === 4 ? "min-h-[4.5em]" : "min-h-[3em]"} text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]`}>{C[cur].why}</p>}
               </div>
             )}
 
@@ -1898,7 +1999,8 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                     transition={{ duration: 0.34, ease: EASE }}
                     className="relative z-[1] rounded-2xl bg-paper border border-line p-5 sm:p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
                   >
-                    <h2 ref={endHeadRef} tabIndex={-1} className="font-display uppercase text-heading text-[24px] sm:text-[28px] leading-[1.06] tracking-[-0.02em] [text-wrap:balance] [overflow-wrap:anywhere] outline-none">
+                    {/* a long business name one size down, so no word ends up alone on a line */}
+                    <h2 ref={endHeadRef} tabIndex={-1} className={`font-display uppercase text-heading ${named && b.length > 24 ? "text-[21px] sm:text-[24px]" : "text-[24px] sm:text-[28px]"} leading-[1.06] tracking-[-0.02em] [text-wrap:balance] [overflow-wrap:anywhere] outline-none`}>
                       {named ? `Want this for ${b}?` : "Want this for your business?"}
                     </h2>
                     <p className="mt-3 text-[16px] leading-[1.55] text-heading [text-wrap:pretty]">Flowrate sets all of this up for{"\u00a0"}you.</p>
@@ -1961,7 +2063,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
 
           {/* right, on wide screens: the phone */}
           {/* the same top at every step, step 5 included */}
-          <div className="hidden lg:flex flex-col items-center gap-2 self-start mt-[16px] sticky top-[80px]">
+          <div inert={s.step === 5} className="hidden lg:flex flex-col items-center gap-2 self-start mt-[16px] sticky top-[80px]">
             <Whose owner={s.owner} reduce={reduce} />
             <div style={{ zoom: fit }}>
               <Device s={s} time={statusTime}>{wide ? screen(true) : null}</Device>
