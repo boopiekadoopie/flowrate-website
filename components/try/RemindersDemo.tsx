@@ -466,8 +466,10 @@ function Bubble({ children, time, reduce, delay = 0, tail = false, footer, recei
 
 /* the date chip WhatsApp puts over each day's messages: in the thread only, never pinned over it (round 10's pinned
    chip sat on message text) */
-const DayChip = ({ children }: { children: ReactNode }) => (
-  <span data-chip className="self-center h-[22px] inline-flex items-center rounded-[7px] bg-white px-2.5 text-[11.5px] font-medium text-[#54656F] shadow-[0_1px_0.5px_rgba(11,20,26,0.1)]">{children}</span>
+/* today: "Today" leaves a phone screen that is only as tall as its messages (data-tight on the screen, see TIGHT):
+   no earlier weeks show above it there, and the 28 px it takes would push Pay invoice down */
+const DayChip = ({ children, today = false }: { children: ReactNode; today?: boolean }) => (
+  <span data-chip data-today={today || undefined} className={`self-center h-[22px] ${today ? "[[data-tight]_&]:hidden" : ""} inline-flex items-center rounded-[7px] bg-white px-2.5 text-[11.5px] font-medium text-[#54656F] shadow-[0_1px_0.5px_rgba(11,20,26,0.1)]`}>{children}</span>
 );
 /* the reminder's button, attached to the bubble: a 1 px divider on top, the bubble's radius only at the bottom */
 const PAY_BTN = "relative w-full h-11 border-t border-[#E9EDEF] flex items-center justify-center gap-1.5 text-[14.5px] font-medium text-[#027EB5] rounded-b-[10px]";
@@ -485,7 +487,22 @@ const PAY_BTN = "relative w-full h-11 border-t border-[#E9EDEF] flex items-cente
    step 1 only the earlier weeks move, so Pay invoice stays exactly where the page put it: the whole thread moves only
    on a screen it overflows (the held 3b screen). */
 const CHIP_AIR = 12;
-const BASE_GAP = 6; // the gap above "Today", and the room under the newest message less 4
+const BASE_GAP = 6; // the gap above "Today"
+/* a phone screen as tall as its messages (the first-screen fill doesn't reach that far) is "tight": "Today" leaves it.
+   Worked out with "Today" counted in, so leaving doesn't flip it back. Set before the first paint (FILL_JS) and kept by
+   the chat (park) at step 1 only: the pay sheet and the thank-you (3b holds the screen at step 1's height) keep step
+   1's answer. */
+const tight = (fill: HTMLElement, view: HTMLElement, stack: HTMLElement, lift: number) => {
+  const m = fill.firstElementChild as HTMLElement | null;
+  const today = view.querySelector<HTMLElement>("[data-today]");
+  if (!m || !today) return false;
+  const hidden = !today.offsetParent;
+  const chip = hidden ? 22 + (parseFloat(getComputedStyle(today.parentElement!).rowGap) || 0) : 0;
+  const natural = m.offsetHeight - view.offsetHeight + stack.offsetHeight - lift + chip;
+  /* no fill (a tablet, 768 px and wider): nothing to make room for */
+  const min = parseFloat(getComputedStyle(m).minHeight) || 0;
+  return min > 0 && natural > min + 0.5;
+};
 type Park = { o: number; lift: number };
 function parkChat(view: HTMLElement, stack: HTMLElement, older: HTMLElement | null, was: Park, fixed: boolean): Park & { fade: boolean; hide: Set<Element> } {
   /* y from the chat's top edge, from layout alone (the bubbles' landing transforms don't count) */
@@ -505,8 +522,9 @@ function parkChat(view: HTMLElement, stack: HTMLElement, older: HTMLElement | nu
     const y = yOf(el) + was.lift + (old ? was.o : 0);
     return { top: y, bottom: y + el.offsetHeight, old, el };
   };
-  const chips = [...view.querySelectorAll<HTMLElement>("[data-chip]")].map(at);
-  const bubbles = [...view.querySelectorAll<HTMLElement>("[data-bubble]")].map(at);
+  const chips = [...view.querySelectorAll<HTMLElement>("[data-chip]")].filter((c) => c.offsetParent).map(at);
+  /* a bubble's shadow reaches 2 px under it */
+  const bubbles = [...view.querySelectorAll<HTMLElement>("[data-bubble]")].map(at).map((x) => ({ ...x, bottom: x.bottom + 2 }));
   const lines: It[] = [];
   const blocks: It[] = [];
   view.querySelectorAll<HTMLElement>("[data-text]").forEach((p) => {
@@ -548,12 +566,12 @@ function parkChat(view: HTMLElement, stack: HTMLElement, older: HTMLElement | nu
         return a >= -1 || a + (t.bottom - t.top) <= 1;
       });
       /* the edge inside a bubble, or between two of its lines, costs a little; a sliver of a bubble (under 16 px
-         showing) looks like a glitch, so it costs more */
+         showing) looks like a glitch, so it costs more than moving the earlier weeks up 20 px to hide it */
       let cut = 0;
       bubbles.forEach((b) => {
         const a = y(b, o, l);
         const show = a + (b.bottom - b.top);
-        if (a < 0 && show > 0) cut += show < 16 ? 11 : 3;
+        if (a < 0 && show > 0) cut += show < 16 ? 24 : 3;
       });
       blocks.forEach((b) => {
         const a = y(b, o, l);
@@ -599,9 +617,14 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
     const stack = stackRef.current;
     const older = olderRef.current;
     if (!view || !stack) return;
+    const fill = fixed ? null : view.closest<HTMLElement>("[data-fill]");
+    if (fill && s.step === 1 && !s.sheet) {
+      const t = tight(fill, view, stack, parked.current.lift);
+      if (t !== fill.hasAttribute("data-tight")) fill.toggleAttribute("data-tight", t);
+    }
     const p = parkChat(view, stack, older, parked.current, fixed);
     parked.current = { o: p.o, lift: p.lift };
-    stack.style.paddingBottom = `${BASE_GAP + 4 + p.lift}px`;
+    stack.style.paddingBottom = `calc(0.625rem + ${p.lift}px)`;
     /* in the thread on a tall screen; on a phone hung above "Today" (the stack's top padding is CHIP_AIR: Today's chip
        12 px under the edge on a screen sized to its messages). Both are written, so a layout change leaves nothing
        stale. */
@@ -613,7 +636,7 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
       c.style.visibility = p.hide.has(c) ? "hidden" : "";
     });
     if (fadeRef.current) fadeRef.current.style.opacity = p.fade ? "1" : "0";
-  }, [fixed]);
+  }, [fixed, s.step, s.sheet]);
   useLayoutEffect(park);
   useEffect(() => {
     const ro = new ResizeObserver(() => park());
@@ -639,8 +662,10 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
 
       {/* parked by `park` (above): the stack's bottom padding, the earlier weeks' bottom (or margin), the fade */}
       <div ref={viewRef} className="relative flex-1 min-h-0 bg-[#EFEAE2] overflow-hidden flex flex-col justify-end">
-        <div ref={stackRef} className="relative shrink-0 flex flex-col px-2.5 pt-[12px] pb-[10px]">
-          <div ref={olderRef} aria-hidden className={`flex flex-col gap-1.5 ${fixed ? "mb-[6px]" : "absolute inset-x-2.5 bottom-[calc(100%-6px)]"}`}>
+        {/* transition-none: under reduced motion the site gives every element a 0.01 ms transition (globals.css), which
+            would leave the parked values a frame behind what parkChat reads */}
+        <div ref={stackRef} className="relative shrink-0 flex flex-col px-2.5 pt-[12px] pb-2.5 transition-none">
+          <div ref={olderRef} aria-hidden className={`flex flex-col gap-1.5 transition-none ${fixed ? "mb-[6px]" : "absolute inset-x-2.5 bottom-[calc(100%-6px)]"}`}>
             {[dates.wk2, dates.wk1].map((d) => (
               <div key={d} className="flex flex-col gap-1.5 pt-1">
                 <DayChip>{d}</DayChip>
@@ -649,7 +674,7 @@ function ChatScreen({ b, n, s, hl, tap, reduce, safe, fixed, intro, onPayInvoice
             ))}
           </div>
           <div ref={nowRef} className="flex flex-col gap-1.5">
-            <DayChip>Today</DayChip>
+            <DayChip today>Today</DayChip>
             {s.msgs.includes("reminder") && (
               <Bubble
                 time="09:00"
@@ -912,11 +937,13 @@ const FOLD = 200;
 /* your phone's list scrolls inside the phone, the way an app's list does (only the demo scrolls it; a swipe over it
    scrolls the page). From `from`, the least move that shows each kept row whole, 16 px clear of the home bar's zone and
    8 px under the list's top (the first row wins if they can't all be), then the last card (who gets the next
-   reminders) whole when it's already partly in view and that keeps them. The list's top edge never lands on a section
+   reminders) whole, END_AIR clear of that zone, when it's already partly in view and that keeps them. The list's top edge never lands on a section
    heading's words (heads: headWords; it moves up above them when that keeps the rows, else past them). h: the list's
    height; full: its content's; boxes in list px. The page predicts it too (spot4). */
 /* a section heading's words (its top padding pt, then an 18 px line), from the heading's top, in list px */
 const headWords = (top: number, pt: number): Box => ({ top: top + pt - 1, bottom: top + pt + 19 });
+/* the last card (the next reminders) ends this far above the home bar's zone, which is HOME px of its own */
+const END_AIR = 4;
 function listScroll(h: number, full: number, keep: Box[], end: Box | null, heads: Box[], from: number): number {
   const max = Math.max(0, full - h);
   let lo = 0;
@@ -928,8 +955,8 @@ function listScroll(h: number, full: number, keep: Box[], end: Box | null, heads
   });
   let to = Math.min(Math.max(from, lo), hi);
   let whole = false;
-  if (end && end.top < to + h && end.bottom > to + h - 16) {
-    const w = Math.min(max, end.bottom + 16 - h);
+  if (end && end.top < to + h && end.bottom > to + h - END_AIR) {
+    const w = Math.min(max, end.bottom + END_AIR - h);
     if (w <= hi) [to, whole] = [Math.max(to, w), true];
   }
   const head = heads.find((g) => g.top < to && to < g.bottom);
@@ -1369,7 +1396,8 @@ const STATUS_H = 46;
    weeks' reminders fill the room above today's. --fill-top is where the screen starts on the page at step 1. At 3b
    the screen is held at the height it had at step 1 (the thank-you pushes the thread up under the chat header). */
 const FILL = "max-md:min-h-[min(508px,calc(100svh_-_var(--fill-top)_+_80px))]";
-const FILL_JS = `(function(){var w=document.currentScript&&document.currentScript.previousElementSibling,e=w&&w.querySelector("[data-fill]");if(e)w.style.setProperty("--fill-top",Math.round(e.getBoundingClientRect().top+scrollY)+"px")})()`;
+/* and, the same way as `tight` (the chip is still in here), whether "Today" leaves the screen */
+const FILL_JS = `(function(){var w=document.currentScript&&document.currentScript.previousElementSibling,e=w&&w.querySelector("[data-fill]");if(!e)return;w.style.setProperty("--fill-top",Math.round(e.getBoundingClientRect().top+scrollY)+"px");var m=e.firstElementChild,h=m?parseFloat(getComputedStyle(m).minHeight)||0:0;if(h>0&&m.offsetHeight>h+0.5)e.setAttribute("data-tight","")})()`;
 
 /* the status bar takes the colour of the app bar under it, and dims with the scrim */
 const statusBg = (s: S) => (s.owner ? "#FFFFFF" : s.sheet ? "#F9F9F9" : "#F6F6F6");
@@ -1409,7 +1437,10 @@ function MiniStatus({ s, time }: { s: S; time: string }) {
 /* whose phone this is, in ink so nobody takes the invoice for their own, and under it, on every step, that it's a demo
    (the first screen has pay buttons and a business they don't know). One line each at every width: 38 px in all, 20
    more than the label alone (the customer's screen gives those back on a tall phone, FILL). */
-function Whose({ owner, reduce }: { owner: boolean; reduce: boolean }) {
+/* fold: the phone layout, where the demo line gives its 18 px back to your phone's screen at steps 4 and 5 (it's for
+   the first screens: the reminder and the pay sheet), so the list needn't scroll at step 4 (sizeOwner measures
+   without it) */
+function Whose({ owner, reduce, fold = false }: { owner: boolean; reduce: boolean; fold?: boolean }) {
   return (
     <div className="text-center">
       <p className="h-[20px] text-[15px] leading-[20px] font-semibold text-heading">
@@ -1419,7 +1450,7 @@ function Whose({ owner, reduce }: { owner: boolean; reduce: boolean }) {
           </motion.span>
         </AnimatePresence>
       </p>
-      <p data-demo className="mt-[2px] h-[16px] whitespace-nowrap text-[12.5px] leading-[16px] text-body">
+      <p data-demo className={`mt-[2px] h-[16px] whitespace-nowrap text-[12.5px] leading-[16px] text-body ${fold && owner ? "hidden" : ""}`}>
         Demo only. Nothing is charged<span className="max-[389px]:hidden"> and no message is sent</span><span className="min-[390px]:hidden"> or sent</span>.
       </p>
     </div>
@@ -1621,7 +1652,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     return () => clearTimeout(t);
   }, [live]);
 
-  /* Show me: if the target is off screen, scroll the least that shows it (16 px clear of the edge, never centred),
+  /* Where do I tap?: if the target is off screen, scroll the least that shows it (16 px clear of the edge, never centred),
      then the fingertip lands on it, presses, and the real action runs on the lift */
   /* phones: every scroll the page makes by itself goes through settle() (top of the file) */
   const mainRef = useRef<HTMLElement>(null);
@@ -1664,8 +1695,9 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     const content = 3 * 2.25 * rem + 5 * 56 + rem;
     const natural = Math.ceil(48 + owedH + content + HOME);
     const max = Math.min(natural, Math.max(360 - status.offsetHeight, room));
-    /* up to 14 px short: the Paid and Next reminders headings give it up between them, so the list needn't scroll */
-    const over = content - (max - 48 - owedH - HOME);
+    /* up to 14 px short: the Paid and Next reminders headings give it up between them, so the list needn't scroll
+       (the last card ends END_AIR above the home bar's zone; the list's 1 rem under it is only for scrolling) */
+    const over = content - rem + END_AIR - (max - 48 - owedH - HOME);
     const cp: OwnerCap = { max, trim, short: vh <= 600, sq: over > 0.5 && over <= 14 ? Math.ceil(over / 2) : 0 };
     capRef.current = cp;
     setOwnerCap(cp);
@@ -2542,9 +2574,9 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                     and keeps that shape from the reminder to the thank-you, messages at the bottom as in WhatsApp.
                     --fill-top: where the screen starts, set before the first paint (FILL_JS) and again by the page */}
                 <div ref={fillRef} suppressHydrationWarning inert={s.step === 5} className="mt-2 mx-auto w-full max-w-[380px]">
-                  <Whose owner={s.owner} reduce={reduce} />
+                  <Whose owner={s.owner} reduce={reduce} fold />
                   <div className={`${FRAME} mt-2 w-full max-md:shadow-[0_10px_20px_-10px_rgba(16,24,40,0.18)]`}>
-                    <div data-fill className={SCREEN} data-theme="light" style={phoneStyle}>
+                    <div data-fill suppressHydrationWarning className={SCREEN} data-theme="light" style={phoneStyle}>
                       <div ref={measureRef} className={`flex flex-col ${ownCap ? "" : FILL}`} style={custH && s.step === 3 && !s.sheet && !s.owner ? { maxHeight: custH } : undefined}>
                         <MiniStatus s={s} time={statusTime} />
                         {screen(false)}
@@ -2623,7 +2655,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                     {SHOW_PRICE && <p className="mt-3 text-[15px] font-semibold text-heading">Set up from R6,500, then R650 a month.</p>}
 
                     {/* the message the button gets ready, as it will look in WhatsApp: the bubble alone, right-aligned on the card */}
-                    <p className="mt-4 md:mt-[25px] text-[14px] leading-5 font-semibold text-heading/72">Your message, ready to go:</p>
+                    <p className="mt-4 md:mt-[25px] lg:mt-4 text-[14px] leading-5 font-semibold text-heading/72">Your message, ready to go:</p>
                     <figure className="mt-2" style={{ fontFamily: SYS }}>
                       <figcaption className="sr-only">Preview of your WhatsApp message</figcaption>
                       <div className="relative ml-auto mr-[7px] w-fit max-w-[85%] rounded-[10px] rounded-tr-none bg-[#D9FDD3] dark:bg-[#005C4B] px-2.5 py-2 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
@@ -2640,7 +2672,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-4 md:mt-5 w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-green text-[#0C1A0D] font-bold uppercase tracking-[0.025em] text-[14px] px-6 py-4 rounded-lg hover:bg-green-light transition-colors cursor-pointer"
+                      className="mt-4 md:mt-5 lg:mt-4 w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-green text-[#0C1A0D] font-bold uppercase tracking-[0.025em] text-[14px] px-6 py-4 rounded-lg hover:bg-green-light transition-colors cursor-pointer"
                     >
                       <WaGlyph />
                       <span className="max-[374px]:hidden">Message us on WhatsApp</span>
@@ -2654,8 +2686,8 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                         <span className="block text-[12.5px] leading-[17px] text-heading/64">Flowrate builds simple tools that take admin off business owners&apos;{"\u00a0"}hands.</span>
                       </p>
                     </div>
-                    <p className="mt-3 text-[14px] leading-[1.5] text-heading/72 [text-wrap:pretty]">We&apos;ll ask how you invoice now, then give you a fixed set-up price and a fixed monthly price before anything starts. No{"\u00a0"}obligation.</p>
-                    <button type="button" onClick={startAgain} className="mt-1 -ml-1 px-1 inline-flex items-center h-11 text-[14px] font-semibold text-heading underline decoration-heading/30 underline-offset-4 hover:decoration-heading cursor-pointer">
+                    <p className="mt-3 lg:mt-2 text-[14px] leading-[1.5] text-heading/72 [text-wrap:pretty]">We&apos;ll ask how you invoice now, then give you a fixed set-up price and a fixed monthly price before anything starts. No{"\u00a0"}obligation.</p>
+                    <button type="button" onClick={startAgain} className="mt-1 lg:mt-0.5 -ml-1 px-1 inline-flex items-center h-11 text-[14px] font-semibold text-heading underline decoration-heading/30 underline-offset-4 hover:decoration-heading cursor-pointer">
                       Start again
                     </button>
                   </motion.div>
