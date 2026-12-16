@@ -728,10 +728,10 @@ function RowBody({ row, onMark, markLook = false }: { row: Row; onMark?: (key: b
 const corners = (first: boolean, last: boolean) => `${first ? "rounded-t-[12px]" : ""} ${last ? "rounded-b-[12px]" : ""}`;
 const Hairline = ({ show }: { show: boolean }) => (show ? <span aria-hidden className="absolute top-0 left-3.5 right-0 h-px bg-[#E4E4E8]" /> : null);
 
-/* focusable: a row just marked paid, which focus follows to Paid. ring: the row last acted on wears the 2 px ink ring
-   after a Mark paid, tapped or pressed, in full and in reduced motion. Its keyboard focus ring is the same ring (2 px
-   ink, 3 px inside the row, 9 px corners), so the row's own corners never change and a row never shows two. */
-function ListRow({ row, first, last, reduce, onMark, focusable = false, ring = false }: { row: Row; first: boolean; last: boolean; reduce: boolean; onMark?: (key: boolean) => void; focusable?: boolean; ring?: boolean }) {
+/* focusable: a row just marked paid, which keyboard focus follows to Paid. Its focus ring is the tap ring's look (2 px
+   ink, 3 px inside the row, 9 px corners), so the row's own corners never change. The tap ring itself never comes
+   here: it marks the next thing to tap (Tanya's row), and stays there after a Mark paid. */
+function ListRow({ row, first, last, reduce, onMark, focusable = false }: { row: Row; first: boolean; last: boolean; reduce: boolean; onMark?: (key: boolean) => void; focusable?: boolean }) {
   return (
     <motion.div
       tabIndex={focusable ? -1 : undefined}
@@ -739,7 +739,7 @@ function ListRow({ row, first, last, reduce, onMark, focusable = false, ring = f
       layoutId={reduce ? undefined : `row-${row.id}`}
       layout={reduce ? false : "position"}
       transition={{ duration: 0.38, ease: EASE }}
-      className={`relative ${row.mark ? "z-[2]" : ""} mx-3 h-[56px] bg-white px-3.5 flex items-center gap-3 outline-none after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[9px] after:border-2 after:transition-colors after:duration-300 after:content-[''] ${ring ? "after:border-[#101828]" : "after:border-transparent"} focus-visible:after:border-[#101828] ${corners(first, last)}`}
+      className={`relative ${row.mark ? "z-[2]" : ""} mx-3 h-[56px] bg-white px-3.5 flex items-center gap-3 outline-none after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[9px] after:border-2 after:border-transparent after:content-[''] focus-visible:after:border-[#101828] ${corners(first, last)}`}
     >
       <Hairline show={!first} />
       <RowBody row={row} onMark={onMark} />
@@ -811,8 +811,8 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, cap, keyCloseRef, onRow,
   /* the next reminders go to everyone still owing: Tanya drops off as she moves to Paid, each row as it's marked paid */
   const nextFor = [s.moved ? "" : n, ...waiting.map((w) => w.who)].filter(Boolean).join(", ");
 
-  /* the row last acted on (a Mark paid) in this visit to step 4: a fresh step 4 (the invoice not moved yet, after
-     Back from the closing card, say) starts with Tanya's row ringed again */
+  /* the row last marked paid in this visit to step 4 (kept in view by the list; a fresh step 4, after Back from the
+     closing card say, starts over) */
   const [acted, setActed] = useState<Mk | null>(null);
   const [movedSeen, setMovedSeen] = useState(s.moved);
   if (movedSeen !== s.moved) {
@@ -841,8 +841,9 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, cap, keyCloseRef, onRow,
     return reduce ? 0 : ms;
   };
   const rowOf = (id: string | undefined) => (id ? listRef.current?.querySelector<HTMLElement>(`[data-row="${id}"]`) : null);
-  /* what the list keeps in view: the row last marked paid, then Tanya's while she's the one to tap */
-  const kept = () => [rowOf(acted ?? undefined), s.moved && !s.opened ? mineRef.current : null];
+  /* what the list keeps in view: Tanya's row while she's the one to tap (it wears the ring), then the row last marked
+     paid */
+  const kept = () => [s.moved && !s.opened ? mineRef.current : null, rowOf(acted ?? undefined)];
   /* as your phone comes on (or changes size): placed at once. As the invoice moves to Paid: with it (its 0.38 s). */
   useLayoutEffect(() => {
     fitList(kept(), 0);
@@ -943,9 +944,9 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, cap, keyCloseRef, onRow,
       <button ref={rowBtnRef} type="button" onClick={() => { if (s.moved) onRow(); }} aria-disabled={!s.moved || undefined} className={`relative w-full h-[56px] px-3.5 flex items-center gap-3 text-left cursor-pointer aria-disabled:cursor-default outline-none after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[9px] after:border-2 after:border-transparent after:content-[''] focus-visible:after:border-[#101828] transition-transform duration-150 ease-out ${pressed(tap, "row") ? "scale-[0.98]" : ""}`}>
         <RowBody row={mine} markLook={!s.moved} />
       </button>
-      {/* drawn inside the row, so the row under it can't cover it and it never sticks out of the list. Once a row has
-          been marked paid, the ring is on that row instead (the row last acted on), so only one row is ringed. */}
-      <Ring on={hl === "row" && !acted} className="inset-[3px] rounded-[9px]" />
+      {/* drawn inside the row, so the row under it can't cover it and it never sticks out of the list. It marks the next
+          thing to tap, so it stays here after a Mark paid, in full and reduced motion. */}
+      <Ring on={hl === "row"} className="inset-[3px] rounded-[9px]" />
       <Finger id="row" tap={tap} />
     </motion.div>
   );
@@ -993,7 +994,7 @@ function OwnerScreen({ b, n, s, hl, tap, reduce, fixed, cap, keyCloseRef, onRow,
             )}
             <SectionHead reduce={reduce}>Paid · reminders stopped</SectionHead>
             {s.moved && mineRow(true, false)}
-            {markedRows.map((m, i) => <ListRow key={m.id} row={m} first={!s.moved && i === 0} last={false} reduce={reduce} focusable ring={hl === "row" && m.id === acted} />)}
+            {markedRows.map((m, i) => <ListRow key={m.id} row={m} first={!s.moved && i === 0} last={false} reduce={reduce} focusable />)}
             <ListRow row={before} first={!s.moved && markedRows.length === 0} last reduce={reduce} />
             {/* the system keeps going for everyone who hasn't paid */}
             <SectionHead reduce={reduce}>Next reminders</SectionHead>
@@ -1227,6 +1228,9 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   /* before the page's script runs (a slow phone's first seconds) nothing is ringed and Show me waits: a tap would do nothing yet */
   const mounted = useSyncExternalStore(noSub, () => true, () => false);
   const C = copy(n, s.banner, s.sheet, s.marked.length > 0);
+  /* phones: after Mark paid the step card says "Marked paid. Their reminders stop too." (markNote below), so the line
+     under the phone keeps explaining the step instead of saying it a second time */
+  const whyPhone = (k: K) => (k === 4 ? copy(n, s.banner, s.sheet)[4].why : C[k].why);
   const [hush, setHush] = useState<string | null>(null);
   /* one live region for screen readers (nothing that takes focus is live): the task line, or what a tap just did */
   const [note, setNote] = useState<{ text: string; on: string } | null>(null);
@@ -1449,6 +1453,10 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
      closing or Next going (the phone or the bar getting shorter) would pull the page up by itself (the browser
      clamps the scroll), moving what's on screen and landing the header's edge anywhere. The spare room goes as the
      person scrolls back up. */
+  /* where a smooth scroll the page started is headed (and until when): the room for it is kept while it runs, or the
+     scroll listener below (which gives spare room back as the page moves) would take it away under the scroll, and
+     the browser would stop it short (step 4 on a tall phone: parked before your phone's list makes the page longer) */
+  const glideTo = useRef({ y: 0, until: 0 });
   const holdFor = (y: number) => {
     const m = mainRef.current;
     if (!m || wide || play) return;
@@ -1458,7 +1466,9 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
   const move = (by: number, smooth = false) => {
     if (!by) return;
     holdFor(Math.max(window.scrollY, window.scrollY + by));
-    window.scrollBy({ top: by, behavior: smooth && !reduce ? "smooth" : "instant" });
+    const glide = smooth && !reduce;
+    glideTo.current = glide ? { y: window.scrollY + by, until: performance.now() + 1000 } : { y: 0, until: 0 };
+    window.scrollBy({ top: by, behavior: glide ? "smooth" : "instant" });
   };
   const scrollBy = (want: number, hard: Box[] = [], soft: Box[] = [], smooth = false, still?: Box) =>
     move(settle(want, mainRef.current, hard, soft, still), smooth);
@@ -1660,15 +1670,38 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
      way, that entry is stepped back over (ignorePop: that popstate is ours) */
   const detailEntry = useRef(false);
   const ignorePop = useRef(false);
+  /* landing back on step 4's entry must not put the page back where it was when the detail opened: the browser
+     restores that scroll after popstate, so it would undo the scroll that brought the focused row into view. Step 4's
+     entry is set to manual before the detail's entry is pushed (the mode is kept per entry), and set back once we've
+     landed on it again. */
+  const restoreMode = useRef<ScrollRestoration | null>(null);
+  const unpinScroll = useCallback((now: boolean) => {
+    const m = restoreMode.current;
+    if (!m) return;
+    restoreMode.current = null;
+    const put = () => {
+      window.history.scrollRestoration = m;
+    };
+    if (now) put();
+    else requestAnimationFrame(() => requestAnimationFrame(put));
+  }, []);
+  useEffect(
+    () => () => {
+      if (restoreMode.current) window.history.scrollRestoration = restoreMode.current;
+    },
+    [],
+  );
   useEffect(() => {
     if (play) return;
     const onPop = (e: PopStateEvent) => {
       if (ignorePop.current) {
         ignorePop.current = false;
+        unpinScroll(false);
         return;
       }
       if (detailEntry.current && sRef.current.detail) {
         detailEntry.current = false;
+        unpinScroll(false);
         setS((p) => ({ ...p, detail: false }));
         return;
       }
@@ -1689,7 +1722,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [play, clear]);
+  }, [play, clear, unpinScroll]);
   useEffect(() => {
     if (play) return;
     if (histStep.current === null) window.history.replaceState({ ...(window.history.state ?? {}), tryStep: s.step }, "");
@@ -1699,6 +1732,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
       if (detailEntry.current) {
         detailEntry.current = false;
         window.history.replaceState({ tryStep: s.step, from: histStep.current }, "");
+        unpinScroll(true);
       }
       /* closing the checkout unpaid: step back to the reminder's own entry when there is one (Back then leaves the
          demo's first step, not a copy of it); otherwise take the checkout's place */
@@ -1709,10 +1743,12 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     replaceNext.current = false;
     backNext.current = false;
     histStep.current = s.step;
-  }, [s.step, play]);
+  }, [s.step, play, unpinScroll]);
   useEffect(() => {
     if (play) return;
     if (s.detail && s.step === 4 && !detailEntry.current) {
+      if (!restoreMode.current) restoreMode.current = window.history.scrollRestoration;
+      window.history.scrollRestoration = "manual";
       window.history.pushState({ tryStep: 4, tryDetail: true }, "");
       detailEntry.current = true;
     } else if (!s.detail && detailEntry.current) {
@@ -1764,7 +1800,12 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
     if (!m || wide || play) return;
     let raf = 0;
     const on = () => {
-      if (!raf) raf = requestAnimationFrame(() => { raf = 0; holdFor(window.scrollY); });
+      if (!raf)
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const g = glideTo.current;
+          holdFor(g.until > performance.now() ? Math.max(window.scrollY, g.y) : window.scrollY);
+        });
     };
     on();
     window.addEventListener("scroll", on, { passive: true });
@@ -2237,8 +2278,11 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                     <p ref={taskPhoneRef} data-steptask tabIndex={-1} style={showMark ? { minHeight: markNote.h } : undefined} className="[grid-area:2/1/3/3] min-h-[2.8em] flex flex-col text-[15px] leading-[1.4] font-semibold text-heading outline-none [overflow-wrap:anywhere] [text-wrap:pretty]">
                       {showMark ? ticked(MARKED_LINE) : taskText(kBar)}
                     </p>
+                    {/* keyed by kind, so Show me and Next are never the same element: under reduced motion the site's
+                        0.01 ms transitions (globals.css) would carry Next's height and margin into Show me for a frame,
+                        and the card would be 27 px too tall in the frame step 4 parks the page */}
                     {action(kBar) && (
-                      <div className={longAction ? "[grid-area:3/1/4/3] mt-2.5 flex [&>button]:w-full" : "[grid-area:1/2] flex justify-end"}>{action(kBar)}</div>
+                      <div key={longAction ? "next" : "show"} className={longAction ? "[grid-area:3/1/4/3] mt-2.5 flex [&>button]:w-full" : "[grid-area:1/2] flex justify-end"}>{action(kBar)}</div>
                     )}
                     {/* step 4: the success line it will show at 4b, unseen and 0 px tall, so your phone can be sized for the
                         card's 4b height before it gets there (sizeOwner) */}
@@ -2269,7 +2313,7 @@ export function RemindersDemo({ b, n, j, play, named }: { b: string; n: string; 
                 <script dangerouslySetInnerHTML={{ __html: FILL_JS }} />
                 {/* at least two lines tall, so a shorter why doesn't pull the page up under a thumb at the bottom */}
                 {/* step 4 keeps three lines, so Mark paid (a shorter why) doesn't pull the page up */}
-                {cur && <p className={`mt-3 ${cur === 4 ? "min-h-[4.5em]" : "min-h-[3em]"} text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]`}>{C[cur].why}</p>}
+                {cur && <p className={`mt-3 ${cur === 4 ? "min-h-[4.5em]" : "min-h-[3em]"} text-[14.5px] leading-[1.5] text-body [text-wrap:pretty]`}>{whyPhone(cur)}</p>}
               </div>
             )}
 
