@@ -50,7 +50,7 @@ function drawIcon(img: HTMLImageElement, closed: boolean) {
 
 export function MascotExtras() {
   const reduce = useReduceAfterMount();
-  /* the live icon needs the full mascot artwork (1.35 MB): not on the /try demos (sent to phones) or on touch devices */
+  /* the live tab icon stays off on the /try demos (sent to phones) and on touch devices */
   const onTry = usePathname()?.startsWith("/try") ?? false;
 
   // press W
